@@ -14,6 +14,7 @@ class OrganizerRequest extends Model
     protected $fillable = [
         'user_id',
         'message',
+        'status',
     ];
 
     protected function casts(): array
