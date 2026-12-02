@@ -21,7 +21,7 @@ class Payment extends Model
     {
         return [
             'status' => PaymentStatus::class,
-        'method' => PaymentMethod::class,
+            'method' => PaymentMethod::class,
             'amount' => 'integer',
             'paid_at' => 'datetime',
         ];
