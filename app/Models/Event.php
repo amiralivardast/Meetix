@@ -14,13 +14,18 @@ class Event extends Model
     use HasFactory;
 
     protected $fillable = [
+        'organizer_id',
         'category_id',
+        'approved_by',
         'title',
         'slug',
         'description',
         'location',
         'start_at',
         'end_at',
+        'status',
+        'rejection_reason',
+        'approved_at',
     ];
 
     protected function casts(): array

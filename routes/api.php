@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\OrganizerRequestController;
+use App\Http\Controllers\Api\V1\EventController;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
 
@@ -14,6 +15,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:5,1')
         ->name('login');
+
+    // Public Events
+    Route::get('/events', [EventController::class, 'index'])
+        ->name('events.index');
+
+    Route::get('/events/{event}', [EventController::class, 'show'])
+        ->name('events.show');
 
     // Protected routes
     Route::middleware('auth:sanctum')->group(function () {
@@ -53,5 +61,28 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             OrganizerRequestController::class,
             'destroy',
         ])->name('organizer-requests.destroy');
+
+        // Create Event
+        Route::post('/events', [EventController::class, 'store'])
+            ->name('events.store');
+
+        // Replace Event
+        Route::put('/events/{event}', [EventController::class, 'replace'])
+            ->name('events.replace');
+
+        // Update Event
+        Route::patch('/events/{event}', [EventController::class, 'update'])
+            ->name('events.update');
+
+        // Delete Event
+        Route::delete('/events/{event}', [EventController::class, 'destroy'])
+            ->name('events.destroy');
+
+        // Admin Review
+        Route::patch('/events/{event}/approve', [EventController::class, 'approve'])
+            ->name('events.approve');
+
+        Route::patch('/events/{event}/reject', [EventController::class, 'reject'])
+            ->name('events.reject');
     });
 });
