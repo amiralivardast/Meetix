@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\OrganizerRequestController;
 use App\Http\Controllers\Api\V1\EventController;
+use App\Http\Controllers\Api\V1\CategoryController;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
 
@@ -22,6 +23,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     Route::get('/events/{event}', [EventController::class, 'show'])
         ->name('events.show');
+
+    // Public Categories
+    Route::get('/categories', [CategoryController::class, 'index'])
+        ->name('categories.index');
+
+    Route::get('/categories/{category}', [CategoryController::class, 'show'])
+        ->name('categories.show');
 
     // Protected routes
     Route::middleware('auth:sanctum')->group(function () {
@@ -84,5 +92,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::patch('/events/{event}/reject', [EventController::class, 'reject'])
             ->name('events.reject');
+
+        // Admin Category Management
+        Route::post('/categories', [CategoryController::class, 'store'])
+            ->name('categories.store');
+
+        Route::patch('/categories/{category}', [CategoryController::class, 'update'])
+            ->name('categories.update');
+
+        Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])
+            ->name('categories.destroy');
     });
 });

@@ -19,11 +19,14 @@ use App\Http\Resources\Api\V1\EventResource;
 use App\Enums\UserRole;
 use App\Filters\Api\V1\EventFilter;
 use App\Http\Controllers\Controller;
+use Illuminate\Support\Facades\Auth;
 
 class EventController extends Controller
 {
     public function index(Request $request, EventFilter $filter)
     {
+        Auth::shouldUse('sanctum');
+
         $user = $request->user();
 
         $query = Event::query()
@@ -59,8 +62,8 @@ class EventController extends Controller
         CreateEvent $action
     ) {
         $event = $action->execute(
-            $request->user(),
-            $request->validated()
+            $request->validated(),
+            $request->user()
         );
 
         $event->load(['category', 'organizer']);
@@ -72,6 +75,8 @@ class EventController extends Controller
 
     public function show(Event $event)
     {
+        Auth::shouldUse('sanctum');
+
         $this->authorize('view', $event);
 
         $event->load(['category', 'organizer']);

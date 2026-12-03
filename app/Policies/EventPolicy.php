@@ -56,11 +56,13 @@ class EventPolicy
 
     public function approve(User $user, Event $event): bool
     {
-        return $user->role === UserRole::ADMIN;
+        return $user->role === UserRole::ADMIN
+            && $event->organizer_id !== $user->id;
     }
 
     public function reject(User $user, Event $event): bool
     {
-        return $user->role === UserRole::ADMIN;
+        return $user->role === UserRole::ADMIN
+            && $event->organizer_id !== $user->id;
     }
 }

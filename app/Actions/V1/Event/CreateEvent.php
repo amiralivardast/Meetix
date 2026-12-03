@@ -3,14 +3,17 @@
 namespace App\Actions\V1\Event;
 
 use App\Enums\EventStatus;
+use App\Enums\UserRole;
 use App\Models\Event;
 use App\Models\User;
 use Illuminate\Support\Str;
 
 class CreateEvent
 {
-    public function execute(User $user, array $data): Event
+    public function execute(array $data, User $user): Event
     {
+        $isAdmin = $user->role === UserRole::ADMIN;
+
         $baseSlug = Str::slug($data['title']);
         $slug = $baseSlug;
         $counter = 1;
@@ -21,9 +24,17 @@ class CreateEvent
 
         return Event::create([
             ...$data,
-            'slug' => $slug,
+
             'organizer_id' => $user->id,
-            'status' => EventStatus::PENDING,
+            'slug' => $slug,
+
+            'status' => $isAdmin
+                ? EventStatus::PUBLISHED
+                : EventStatus::PENDING,
+
+            // رویداد ادمین نیاز به تأیید جداگانه ندارد
+            'approved_by' => null,
+            'approved_at' => null,
         ]);
     }
 }

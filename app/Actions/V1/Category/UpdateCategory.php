@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Actions\V1\Category;
+
+use App\Models\Category;
+use Illuminate\Support\Str;
+
+class UpdateCategory
+{
+    public function execute(
+        Category $category,
+        array $data
+    ): Category {
+        if (
+            isset($data['name'])
+            && $data['name'] !== $category->name
+        ) {
+            $baseSlug = Str::slug($data['name']) ?: 'category';
+
+            $slug = $baseSlug;
+            $counter = 1;
+
+            while (
+                Category::where('slug', $slug)
+                    ->where('id', '!=', $category->id)
+                    ->exists()
+            ) {
+                $slug = $baseSlug . '-' . $counter++;
+            }
+
+            $data['slug'] = $slug;
+        }
+
+        $category->update($data);
+
+        return $category->refresh();
+    }
+}

@@ -2,9 +2,9 @@
 
 namespace App\Policies;
 
-use App\Enums\UserRole;
 use App\Models\Category;
 use App\Models\User;
+use App\Enums\UserRole;
 
 class CategoryPolicy
 {
@@ -15,7 +15,8 @@ class CategoryPolicy
 
     public function view(?User $user, Category $category): bool
     {
-        return true;
+        return $category->is_active
+            || $user?->role === UserRole::ADMIN;
     }
 
     public function create(User $user): bool
