@@ -26,15 +26,19 @@ class TicketTypePolicy
 
     public function update(User $user, TicketType $ticketType): bool
     {
-        return $user->role === UserRole::ADMIN
-            || (
-                $user->role === UserRole::ORGANIZER
-                && $ticketType->event?->organizer_id === $user->id
+        return $user->role === UserRole::ADMIN ||
+            (
+                $user->role === UserRole::ORGANIZER &&
+                $ticketType->event?->organizer_id === $user->id
             );
     }
 
     public function delete(User $user, TicketType $ticketType): bool
     {
-        return $this->update($user, $ticketType);
+        return $user->role === UserRole::ADMIN ||
+            (
+                $user->role === UserRole::ORGANIZER &&
+                $ticketType->event?->organizer_id === $user->id
+            );
     }
 }

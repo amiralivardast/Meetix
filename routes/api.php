@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\OrganizerRequestController;
 use App\Http\Controllers\Api\V1\EventController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\TicketTypeController;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
 
@@ -30,6 +31,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     Route::get('/categories/{category}', [CategoryController::class, 'show'])
         ->name('categories.show');
+
+    // Public Ticket Types
+    Route::get(
+        'events/{event}/ticket-types',
+        [TicketTypeController::class, 'index']
+    )->name('events.ticket-types.index');
+
+    Route::get(
+        'ticket-types/{ticketType}',
+        [TicketTypeController::class, 'show']
+    )->name('ticket-types.show');
 
     // Protected routes
     Route::middleware('auth:sanctum')->group(function () {
@@ -102,5 +114,22 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])
             ->name('categories.destroy');
+
+        // Protected Ticket Types
+
+        Route::post(
+            'events/{event}/ticket-types',
+            [TicketTypeController::class, 'store']
+        )->name('events.ticket-types.store');
+
+        Route::patch(
+            'ticket-types/{ticketType}',
+            [TicketTypeController::class, 'update']
+        )->name('ticket-types.update');
+
+        Route::delete(
+            'ticket-types/{ticketType}',
+            [TicketTypeController::class, 'destroy']
+        )->name('ticket-types.destroy');
     });
 });

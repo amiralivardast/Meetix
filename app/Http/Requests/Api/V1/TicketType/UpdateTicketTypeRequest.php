@@ -1,0 +1,108 @@
+<?php
+
+namespace App\Http\Requests\Api\V1\TicketType;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+use Carbon\Carbon;
+
+class UpdateTicketTypeRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->can(
+            'update',
+            $this->route('ticketType')
+        ) ?? false;
+    }
+
+    public function rules(): array
+    {
+        $ticketType = $this->route('ticketType');
+
+        return [
+            'name' => [
+                'sometimes',
+                'required',
+                'string',
+                'min:2',
+                'max:255',
+                Rule::unique('ticket_types', 'name')
+                    ->where('event_id', $ticketType->event_id)
+                    ->ignore($ticketType->id),
+            ],
+
+            'description' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:2000',
+            ],
+
+            'price' => [
+                'sometimes',
+                'required',
+                'integer',
+                'min:0',
+            ],
+
+            'capacity' => [
+                'sometimes',
+                'required',
+                'integer',
+                'min:1',
+            ],
+
+            'sales_start_at' => [
+                'sometimes',
+                'required',
+                'date',
+            ],
+
+            'sales_end_at' => [
+                'sometimes',
+                'required',
+                'date',
+            ],
+
+            'is_active' => [
+                'sometimes',
+                'required',
+                'boolean',
+            ],
+        ];
+    }
+
+    public function after(): array
+    {
+        return [
+            function (Validator $validator) {
+                $ticketType = $this->route('ticketType');
+
+                $startAt = $this->input(
+                    'sales_start_at',
+                    $ticketType->sales_start_at
+                );
+
+                $endAt = $this->input(
+                    'sales_end_at',
+                    $ticketType->sales_end_at
+                );
+
+                if (
+                    $startAt &&
+                    $endAt &&
+                    Carbon::parse($endAt)->lessThanOrEqualTo(
+                        Carbon::parse($startAt)
+                    )
+                ) {
+                    $validator->errors()->add(
+                        'sales_end_at',
+                        'Sales end date must be after sales start date.'
+                    );
+                }
+            },
+        ];
+    }
+}
