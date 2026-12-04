@@ -32,21 +32,39 @@ class EventController extends Controller
         $query = Event::query()
             ->with(['category', 'organizer']);
 
-        // مهمان‌ها فقط رویدادهای منتشرشده را می‌بینند.
-        // مشتری‌ها نیز فقط رویدادهای منتشرشده را می‌بینند.
+        // مهمان و مشتری
         if (!$user || $user->role === UserRole::CUSTOMER) {
-            $query->where('status', 'published');
+
+            $query->where('status', 'published')
+                ->whereHas('ticketTypes', function ($query) {
+                    $query->where('is_active', true)
+                        ->whereColumn('capacity', '>', 'reserved_quantity');
+                });
+
         }
 
-        // برگزارکننده رویدادهای منتشرشده و رویدادهای خودش را می‌بیند.
+        // برگزارکننده
         elseif ($user->role === UserRole::ORGANIZER) {
+
             $query->where(function ($query) use ($user) {
-                $query->where('status', 'published')
-                    ->orWhere('organizer_id', $user->id);
+
+                // تمام رویدادهای خودش
+                $query->where('organizer_id', $user->id)
+
+                    // سایر رویدادهای منتشرشده دارای بلیت
+                    ->orWhere(function ($query) {
+                        $query->where('status', 'published')
+                            ->whereHas('ticketTypes', function ($query) {
+                                $query->where('is_active', true)
+                                    ->whereColumn('capacity', '>', 'reserved_quantity');
+                            });
+                    });
+
             });
+
         }
 
-        // مدیر تمام رویدادها را مشاهده می‌کند.
+        // مدیر تمام رویدادها را می‌بیند.
 
         $events = $filter
             ->apply($query, $request->query())
@@ -73,13 +91,43 @@ class EventController extends Controller
             ->setStatusCode(201);
     }
 
-    public function show(Event $event)
+    public function show(Event $event, Request $request)
     {
         Auth::shouldUse('sanctum');
 
         $this->authorize('view', $event);
 
-        $event->load(['category', 'organizer']);
+        $user = $request->user();
+
+        $canManage = $user && (
+            $user->role === UserRole::ADMIN ||
+            (
+                $user->role === UserRole::ORGANIZER &&
+                $event->organizer_id === $user->id
+            )
+        );
+
+        $ticketTypes = $event->ticketTypes();
+
+        if (!$canManage) {
+
+            $ticketTypes
+                ->where('is_active', true)
+                ->whereColumn('capacity', '>', 'reserved_quantity');
+
+            // اگر هیچ بلیت فعال و ظرفیت‌داری وجود نداشت،
+            // Event برای کاربران عادی نمایش داده نشود.
+            if (!$ticketTypes->exists()) {
+                abort(404);
+            }
+        }
+
+        $event->setRelation(
+            'ticketTypes',
+            $ticketTypes->get()
+        );
+
+        $event->loadMissing(['category', 'organizer']);
 
         return new EventResource($event);
     }

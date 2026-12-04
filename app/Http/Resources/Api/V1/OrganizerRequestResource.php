@@ -16,6 +16,7 @@ class OrganizerRequestResource extends JsonResource
             'status' => $this->status->value,
             'rejection_reason' => $this->rejection_reason,
             'reviewed_by' => $this->reviewed_by,
+            'cancelled_at' => $this->cancelled_at?->toISOString(),
             'reviewed_at' => $this->reviewed_at?->toISOString(),
             'created_at' => $this->created_at?->toISOString(),
         ];

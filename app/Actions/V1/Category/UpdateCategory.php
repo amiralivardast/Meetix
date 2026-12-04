@@ -4,6 +4,7 @@ namespace App\Actions\V1\Category;
 
 use App\Models\Category;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class UpdateCategory
 {
@@ -22,13 +23,25 @@ class UpdateCategory
 
             while (
                 Category::where('slug', $slug)
-                    ->where('id', '!=', $category->id)
-                    ->exists()
+                ->where('id', '!=', $category->id)
+                ->exists()
             ) {
                 $slug = $baseSlug . '-' . $counter++;
             }
 
             $data['slug'] = $slug;
+        }
+
+        if (
+            array_key_exists('is_active', $data)
+            && $data['is_active'] === false
+            && $category->events()->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'is_active' => [
+                    'This category cannot be deactivated because it has associated events.',
+                ],
+            ]);
         }
 
         $category->update($data);

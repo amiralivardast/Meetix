@@ -35,6 +35,10 @@ class EventResource extends JsonResource
                     $this->whenLoaded('category')
                 ),
 
+                'ticket_types' => TicketTypeResource::collection(
+                    $this->whenLoaded('ticketTypes')
+                ),
+
                 'organizer' => $this->whenLoaded('organizer', function () {
                     return [
                         'id' => $this->organizer->id,

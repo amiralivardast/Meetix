@@ -11,7 +11,7 @@ class OrganizerRequestPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->role === UserRole::ADMIN;
+        return true;
     }
 
     public function view(User $user, OrganizerRequest $organizerRequest): bool
@@ -32,7 +32,8 @@ class OrganizerRequestPolicy
 
     public function delete(User $user, OrganizerRequest $organizerRequest): bool
     {
-        return $organizerRequest->user_id === $user->id
+        return $user->role === UserRole::CUSTOMER
+            && $organizerRequest->user_id === $user->id
             && $organizerRequest->status === OrganizerRequestStatus::PENDING;
     }
 }

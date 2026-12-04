@@ -44,11 +44,19 @@ class CategoryController extends Controller
         return CategoryResource::collection($categories);
     }
 
-    public function show(Category $category)
+    public function show(string $category)
     {
         Auth::shouldUse('sanctum');
 
-        $this->authorize('view', $category);
+        $user = Auth::user();
+
+        $query = Category::query();
+
+        if ($user?->role !== UserRole::ADMIN) {
+            $query->where('is_active', true);
+        }
+
+        $category = $query->findOrFail($category);
 
         return new CategoryResource($category);
     }
@@ -68,9 +76,11 @@ class CategoryController extends Controller
 
     public function update(
         UpdateCategoryRequest $request,
-        Category $category,
+        string $category,
         UpdateCategory $action
     ) {
+        $category = Category::findOrFail($category);
+
         $updatedCategory = $action->execute(
             $category,
             $request->validated()
@@ -80,10 +90,15 @@ class CategoryController extends Controller
     }
 
     public function destroy(
-        Category $category,
+        string $category,
         DeleteCategory $action
     ) {
-        $this->authorize('delete', $category);
+        // بررسی دسترسی قبل از بررسی وجود کتگوری
+        if (request()->user()?->role !== UserRole::ADMIN) {
+            abort(403, 'You do not have permission to delete categories.');
+        }
+
+        $category = Category::findOrFail($category);
 
         $action->execute($category);
 

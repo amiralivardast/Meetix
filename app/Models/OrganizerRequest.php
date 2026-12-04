@@ -22,6 +22,7 @@ class OrganizerRequest extends Model
         return [
             'status' => OrganizerRequestStatus::class,
             'reviewed_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 
