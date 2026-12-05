@@ -105,6 +105,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::patch('/events/{event}/reject', [EventController::class, 'reject'])
             ->name('events.reject');
 
+        // My Events - Organizer and Admin
+        Route::get('/my-events', [EventController::class, 'myEvents'])
+            ->name('my-events.index');
+
+        // Admin Events - Admin only
+        Route::get('/admin/events', [EventController::class, 'adminIndex'])
+            ->name('admin.events.index');
+
         // Admin Category Management
         Route::post('/categories', [CategoryController::class, 'store'])
             ->name('categories.store');

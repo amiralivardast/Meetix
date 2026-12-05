@@ -28,39 +28,14 @@ class EventController extends Controller
     {
         Auth::shouldUse('sanctum');
 
-        $user = $request->user();
+        $this->authorize('viewAny', Event::class);
 
         $query = Event::query()
-            ->with(['category', 'organizer']);
-
-        // مهمان و مشتری
-        if (!$user || $user->role === UserRole::CUSTOMER) {
-
-            $query->where('status', 'published')
-                ->whereHas('ticketTypes', function ($query) {
-                    $query->where('is_active', true);
-                });
-        }
-
-        // برگزارکننده
-        elseif ($user->role === UserRole::ORGANIZER) {
-
-            $query->where(function ($query) use ($user) {
-
-                // تمام رویدادهای خودش
-                $query->where('organizer_id', $user->id)
-
-                    // سایر رویدادهای منتشرشده دارای بلیت
-                    ->orWhere(function ($query) {
-                        $query->where('status', 'published')
-                            ->whereHas('ticketTypes', function ($query) {
-                                $query->where('is_active', true);
-                            });
-                    });
+            ->with(['category', 'organizer'])
+            ->where('status', EventStatus::PUBLISHED->value)
+            ->whereHas('ticketTypes', function ($query) {
+                $query->where('is_active', true);
             });
-        }
-
-        // مدیر تمام رویدادها را می‌بیند.
 
         $events = $filter
             ->apply($query, $request->query())
@@ -185,36 +160,86 @@ class EventController extends Controller
     }
 
     public function approve(
-        Event $event,
+        Request $request,
+        string $event,
         ReviewEvent $action
     ) {
+        abort_unless(
+            $request->user()->role === UserRole::ADMIN,
+            403,
+            'You are not authorized to approve events.'
+        );
+
+        $event = Event::findOrFail($event);
+
         $this->authorize('approve', $event);
 
-        $updatedEvent = $action->execute(
+        $event = $action->execute(
             $event,
-            request()->user(),
+            $request->user(),
             true
         );
 
-        return new EventResource(
-            $updatedEvent->load(['category', 'organizer'])
-        );
+        return new EventResource($event);
     }
 
     public function reject(
         RejectEventRequest $request,
-        Event $event,
+        string $event,
         ReviewEvent $action
     ) {
-        $updatedEvent = $action->execute(
+        abort_unless(
+            $request->user()->role === UserRole::ADMIN,
+            403,
+            'You are not authorized to reject events.'
+        );
+
+        $event = Event::findOrFail($event);
+
+        $this->authorize('reject', $event);
+
+        $event = $action->execute(
             $event,
             $request->user(),
             false,
             $request->validated('rejection_reason')
         );
 
-        return new EventResource(
-            $updatedEvent->load(['category', 'organizer'])
-        );
+        return new EventResource($event);
+    }
+
+    public function myEvents(Request $request, EventFilter $filter)
+    {
+        $this->authorize('viewOwn', Event::class);
+
+        $user = $request->user();
+
+        $query = Event::query()
+            ->with(['category', 'organizer'])
+            ->where('organizer_id', $user->id);
+
+        $events = $filter
+            ->apply($query, $request->query())
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        return EventResource::collection($events);
+    }
+
+    public function adminIndex(Request $request, EventFilter $filter)
+    {
+        $this->authorize('manageAny', Event::class);
+
+        $query = Event::query()
+            ->with(['category', 'organizer']);
+
+        $events = $filter
+            ->apply($query, $request->query())
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        return EventResource::collection($events);
     }
 }

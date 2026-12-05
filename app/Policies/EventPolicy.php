@@ -9,9 +9,25 @@ use App\Models\User;
 
 class EventPolicy
 {
+    // Public event listing.
     public function viewAny(?User $user): bool
     {
         return true;
+    }
+
+    // User's own events: Organizer or Admin.
+    public function viewOwn(User $user): bool
+    {
+        return in_array($user->role, [
+            UserRole::ORGANIZER,
+            UserRole::ADMIN,
+        ], true);
+    }
+
+    // All events: Admin only.
+    public function manageAny(User $user): bool
+    {
+        return $user->role === UserRole::ADMIN;
     }
 
     public function view(?User $user, Event $event): bool
