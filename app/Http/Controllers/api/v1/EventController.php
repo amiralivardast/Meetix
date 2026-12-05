@@ -17,6 +17,7 @@ use App\Http\Requests\Api\V1\Event\UpdateEventRequest;
 use App\Http\Resources\Api\V1\EventResource;
 
 use App\Enums\UserRole;
+use App\Enums\EventStatus;
 use App\Filters\Api\V1\EventFilter;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
@@ -37,10 +38,8 @@ class EventController extends Controller
 
             $query->where('status', 'published')
                 ->whereHas('ticketTypes', function ($query) {
-                    $query->where('is_active', true)
-                        ->whereColumn('capacity', '>', 'reserved_quantity');
+                    $query->where('is_active', true);
                 });
-
         }
 
         // برگزارکننده
@@ -55,13 +54,10 @@ class EventController extends Controller
                     ->orWhere(function ($query) {
                         $query->where('status', 'published')
                             ->whereHas('ticketTypes', function ($query) {
-                                $query->where('is_active', true)
-                                    ->whereColumn('capacity', '>', 'reserved_quantity');
+                                $query->where('is_active', true);
                             });
                     });
-
             });
-
         }
 
         // مدیر تمام رویدادها را می‌بیند.
@@ -91,11 +87,13 @@ class EventController extends Controller
             ->setStatusCode(201);
     }
 
-    public function show(Event $event, Request $request)
+    public function show(string $event, Request $request)
     {
         Auth::shouldUse('sanctum');
 
-        $this->authorize('view', $event);
+        $event = Event::find($event);
+
+        abort_if(!$event, 404, 'Event not found.');
 
         $user = $request->user();
 
@@ -111,15 +109,22 @@ class EventController extends Controller
 
         if (!$canManage) {
 
-            $ticketTypes
-                ->where('is_active', true)
-                ->whereColumn('capacity', '>', 'reserved_quantity');
+            abort_if(
+                $event->status !== EventStatus::PUBLISHED,
+                404,
+                'Event not found.'
+            );
 
-            // اگر هیچ بلیت فعال و ظرفیت‌داری وجود نداشت،
-            // Event برای کاربران عادی نمایش داده نشود.
-            if (!$ticketTypes->exists()) {
-                abort(404);
-            }
+            // Public users can see active ticket types,
+            // even if their capacity is fully reserved.
+            $ticketTypes->where('is_active', true);
+
+            // Hide events without any active ticket type.
+            abort_unless(
+                $ticketTypes->exists(),
+                404,
+                'Event not found.'
+            );
         }
 
         $event->setRelation(
@@ -128,6 +133,8 @@ class EventController extends Controller
         );
 
         $event->loadMissing(['category', 'organizer']);
+
+        $this->authorize('view', $event);
 
         return new EventResource($event);
     }

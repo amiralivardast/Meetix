@@ -26,6 +26,8 @@ class TicketTypeResource extends JsonResource
                     $this->capacity - $this->reserved_quantity
                 ),
 
+                'is_sold_out' => $this->capacity <= $this->reserved_quantity,
+
                 'sales_start_at' => $this->sales_start_at?->toISOString(),
                 'sales_end_at' => $this->sales_end_at?->toISOString(),
 
