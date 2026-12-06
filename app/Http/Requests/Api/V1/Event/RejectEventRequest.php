@@ -2,19 +2,15 @@
 
 namespace App\Http\Requests\Api\V1\Event;
 
-use App\Enums\UserRole;
-use Illuminate\Auth\Access\AuthorizationException;
+use App\Models\EventSubmission;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 class RejectEventRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        if ($this->user()?->role !== UserRole::ADMIN) {
-            throw new AuthorizationException(
-                'You are not authorized to reject event submissions.'
-            );
-        }
+        Gate::authorize('rejectAny', EventSubmission::class);
 
         return true;
     }

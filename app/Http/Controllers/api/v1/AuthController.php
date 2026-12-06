@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Api\V1;
 use App\Actions\V1\Auth\LoginUser;
 use App\Actions\V1\Auth\LogoutUser;
 use App\Actions\V1\Auth\RegisterUser;
-use App\Enums\UserStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Auth\LoginRequest;
 use App\Http\Requests\Api\V1\Auth\RegisterRequest;
+use App\Http\Resources\Api\V1\Auth\AuthResponseResource;
 use App\Http\Resources\Api\V1\UserResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,13 +21,11 @@ class AuthController extends Controller
     ): JsonResponse {
         $result = $action->handle($request->validated());
 
-        return response()->json([
+        return (new AuthResponseResource([
             'message' => 'Registration successful.',
-            'data' => [
-                'user' => new UserResource($result['user']),
-                'token' => $result['token'],
-            ],
-        ], 201);
+            'user' => $result['user'],
+            'token' => $result['token'],
+        ]))->response()->setStatusCode(201);
     }
 
     public function login(
@@ -36,13 +34,11 @@ class AuthController extends Controller
     ): JsonResponse {
         $result = $action->handle($request->validated());
 
-        return response()->json([
+        return (new AuthResponseResource([
             'message' => 'Login successful.',
-            'data' => [
-                'user' => new UserResource($result['user']),
-                'token' => $result['token'],
-            ],
-        ]);
+            'user' => $result['user'],
+            'token' => $result['token'],
+        ]))->response();
     }
 
     public function logout(
@@ -60,11 +56,7 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
-        abort_unless(
-            $user->status === UserStatus::ACTIVE,
-            403,
-            'You do not have permission to access this resource.'
-        );
+        $this->authorize('viewProfile', $user);
 
         return new UserResource($user);
     }

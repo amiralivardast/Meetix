@@ -45,6 +45,19 @@ class ShowEventSubmissionTest extends EventSubmissionTestCase
             ->assertJsonPath('data.relationships.submitter.id', $owner->id);
     }
 
+    public function test_customer_can_still_view_a_legacy_submission_that_belongs_to_them(): void
+    {
+        $customer = $this->makeUser(UserRole::CUSTOMER);
+        $event = $this->makeEvent(owner: $customer);
+        $submission = $this->makeSubmission($event, $customer);
+        $this->actingAs($customer);
+
+        $this->getJson("/api/v1/event-submissions/{$submission->id}")
+            ->assertOk()
+            ->assertJsonPath('data.id', $submission->id)
+            ->assertJsonPath('data.attributes.submitted_by', $customer->id);
+    }
+
     public function test_customer_cannot_discover_another_users_submission(): void
     {
         $owner = $this->makeUser(UserRole::ORGANIZER);

@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Api\V1\Category;
 
-use App\Enums\UserRole;
+use App\Models\Category;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -11,7 +11,7 @@ class UpdateCategoryRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        if ($this->user()?->role !== UserRole::ADMIN) {
+        if (! $this->user()?->can('updateAny', Category::class)) {
             throw new AuthorizationException(
                 'Only administrators can update categories.'
             );

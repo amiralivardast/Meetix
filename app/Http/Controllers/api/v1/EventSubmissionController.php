@@ -3,27 +3,21 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\V1\Event\ReviewEvent;
-use App\Enums\EventSubmissionStatus;
-use App\Enums\EventSubmissionType;
-use App\Enums\UserRole;
 use App\Filters\Api\V1\EventSubmissionFilter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Event\RejectEventRequest;
+use App\Http\Requests\Api\V1\EventSubmission\IndexEventSubmissionsRequest;
 use App\Http\Resources\Api\V1\EventSubmissionResource;
+use App\Http\Resources\Api\V1\EventSubmission\EventSubmissionCollection;
 use App\Models\EventSubmission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class EventSubmissionController extends Controller
 {
-    public function mySubmissions(Request $request): JsonResponse
+    public function mySubmissions(Request $request): EventSubmissionCollection
     {
-        abort_unless(
-            in_array($request->user()->role, [UserRole::ORGANIZER, UserRole::ADMIN], true),
-            403,
-            'Only organizers and administrators can view their event submissions.'
-        );
+        $this->authorize('viewOwn', EventSubmission::class);
 
         $submissions = EventSubmission::query()
             ->with(['event', 'submitter', 'reviewer'])
@@ -31,35 +25,15 @@ class EventSubmissionController extends Controller
             ->latest()
             ->paginate(15);
 
-        return response()->json([
-            'data' => EventSubmissionResource::collection($submissions),
-            'meta' => [
-                'current_page' => $submissions->currentPage(),
-                'last_page' => $submissions->lastPage(),
-                'per_page' => $submissions->perPage(),
-                'total' => $submissions->total(),
-            ],
-        ]);
+        return new EventSubmissionCollection($submissions);
     }
 
-    public function adminIndex(Request $request, EventSubmissionFilter $filter): JsonResponse
+    public function adminIndex(IndexEventSubmissionsRequest $request, EventSubmissionFilter $filter): EventSubmissionCollection
     {
-        abort_unless(
-            $request->user()->role === UserRole::ADMIN,
-            403,
-            'You are not authorized to view event submissions.'
-        );
-
-        $filters = $request->validate([
-            'status' => ['sometimes', 'string', Rule::enum(EventSubmissionStatus::class)],
-            'type' => ['sometimes', 'string', Rule::enum(EventSubmissionType::class)],
-            'search' => ['sometimes', 'string', 'max:255'],
-        ]);
-
         $query = EventSubmission::query()
             ->with(['event', 'submitter', 'reviewer']);
 
-        $submissions = $filter->apply($query, $filters)
+        $submissions = $filter->apply($query, $request->validated())
             ->orderByRaw('
                 CASE
                     WHEN status = ? THEN 0
@@ -69,15 +43,7 @@ class EventSubmissionController extends Controller
             ->latest()
             ->paginate(15);
 
-        return response()->json([
-            'data' => EventSubmissionResource::collection($submissions),
-            'meta' => [
-                'current_page' => $submissions->currentPage(),
-                'last_page' => $submissions->lastPage(),
-                'per_page' => $submissions->perPage(),
-                'total' => $submissions->total(),
-            ],
-        ]);
+        return new EventSubmissionCollection($submissions);
     }
 
     public function show(string $eventSubmission): EventSubmissionResource
@@ -86,15 +52,17 @@ class EventSubmissionController extends Controller
 
         // Admin can access every existing submission.
         // If it does not exist, Laravel returns 404.
-        if ($user->role === UserRole::ADMIN) {
+        if ($user->can('viewAny', EventSubmission::class)) {
             $submission = EventSubmission::query()
                 ->with(['event', 'submitter', 'reviewer'])
                 ->findOrFail($eventSubmission);
 
+            $this->authorize('view', $submission);
+
             return new EventSubmissionResource($submission);
         }
 
-        // Non-admin users can only discover their own submissions.
+        // Keep non-admin lookup scoped so foreign records remain indistinguishable from missing ones.
         $submission = EventSubmission::query()
             ->with(['event', 'submitter', 'reviewer'])
             ->whereKey($eventSubmission)
@@ -102,6 +70,8 @@ class EventSubmissionController extends Controller
             ->first();
 
         abort_if(! $submission, 404, 'Event submission not found.');
+
+        $this->authorize('view', $submission);
 
         return new EventSubmissionResource($submission);
     }
@@ -113,13 +83,11 @@ class EventSubmissionController extends Controller
     ): JsonResponse {
         $user = $request->user();
 
-        abort_unless(
-            $user->role === UserRole::ADMIN,
-            403,
-            'You are not authorized to approve event submissions.'
-        );
+        $this->authorize('approveAny', EventSubmission::class);
 
         $submission = EventSubmission::findOrFail($eventSubmission);
+
+        $this->authorize('approve', $submission);
 
         $submission = $action->execute(
             $submission,
@@ -140,13 +108,9 @@ class EventSubmissionController extends Controller
     ): JsonResponse {
         $user = $request->user();
 
-        abort_unless(
-            $user->role === UserRole::ADMIN,
-            403,
-            'You are not authorized to reject event submissions.'
-        );
-
         $submission = EventSubmission::findOrFail($eventSubmission);
+
+        $this->authorize('reject', $submission);
 
         $submission = $action->execute(
             $submission,

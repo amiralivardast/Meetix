@@ -67,6 +67,19 @@ class StoreEventTest extends EventTestCase
         $this->assertDatabaseCount('event_submissions', 0);
     }
 
+    public function test_created_event_slug_gets_a_suffix_when_the_title_is_already_used(): void
+    {
+        $this->makeEvent(attributes: [
+            'title' => 'Existing Community Concert',
+            'slug' => 'community-concert',
+        ]);
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->postJson('/api/v1/events', $this->validEventPayload())
+            ->assertCreated()
+            ->assertJsonPath('data.attributes.slug', 'community-concert-1');
+    }
+
     public function test_guest_cannot_create_event(): void
     {
         $this->postJson('/api/v1/events', [])->assertUnauthorized();

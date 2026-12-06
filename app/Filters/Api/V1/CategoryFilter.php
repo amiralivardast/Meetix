@@ -8,8 +8,13 @@ class CategoryFilter
 {
     public function apply(
         Builder $query,
-        array $filters
+        array $filters,
+        bool $includeInactive = false
     ): Builder {
+        if (! $includeInactive) {
+            $query->where('is_active', true);
+        }
+
         return $query->when(
             $filters['search'] ?? null,
             function (Builder $query, $search) {

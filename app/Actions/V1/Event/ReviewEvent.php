@@ -13,6 +13,11 @@ use Illuminate\Validation\ValidationException;
 
 class ReviewEvent
 {
+    public function __construct(
+        private readonly SyncEventTicketTypes $syncTicketTypes,
+        private readonly GenerateUniqueEventSlug $generateSlug
+    ) {}
+
     public function execute(
         EventSubmission $submission,
         User $admin,
@@ -90,82 +95,21 @@ class ReviewEvent
 
     private function applySnapshot(Event $event, array $snapshot): void
     {
-        $slug = $snapshot['slug'];
-
-        $baseSlug = $slug;
-        $counter = 1;
-
-        while (
-            Event::where('slug', $slug)
-                ->where('id', '!=', $event->id)
-                ->exists()
-        ) {
-            $slug = $baseSlug.'-'.$counter++;
-        }
-
         $event->category_id = $snapshot['category_id'];
         $event->title = $snapshot['title'];
-        $event->slug = $slug;
+        $event->slug = $this->generateSlug->execute(
+            $snapshot['slug'],
+            $event
+        );
         $event->description = $snapshot['description'];
         $event->location = $snapshot['location'];
         $event->start_at = $snapshot['start_at'];
         $event->end_at = $snapshot['end_at'];
         $event->save();
 
-        $this->syncTicketTypes($event, $snapshot['ticket_types'] ?? []);
-    }
-
-    private function syncTicketTypes(Event $event, array $ticketTypes): void
-    {
-        $submittedIds = [];
-
-        foreach ($ticketTypes as $ticketType) {
-            if (! empty($ticketType['id'])) {
-                $model = $event->ticketTypes()
-                    ->lockForUpdate()
-                    ->find($ticketType['id']);
-
-                if (! $model) {
-                    throw ValidationException::withMessages([
-                        'ticket_types' => [
-                            'A ticket type does not belong to this event.',
-                        ],
-                    ]);
-                }
-
-                if ($ticketType['capacity'] < $model->reserved_quantity) {
-                    throw ValidationException::withMessages([
-                        'ticket_types' => [
-                            'Capacity cannot be lower than reserved quantity.',
-                        ],
-                    ]);
-                }
-
-                $model->name = $ticketType['name'];
-                $model->description = $ticketType['description'] ?? null;
-                $model->price = $ticketType['price'];
-                $model->capacity = $ticketType['capacity'];
-                $model->sales_start_at = $ticketType['sales_start_at'];
-                $model->sales_end_at = $ticketType['sales_end_at'];
-                $model->is_active = $ticketType['is_active'] ?? true;
-                $model->save();
-            } else {
-                $model = $event->ticketTypes()->create([
-                    'name' => $ticketType['name'],
-                    'description' => $ticketType['description'] ?? null,
-                    'price' => $ticketType['price'],
-                    'capacity' => $ticketType['capacity'],
-                    'sales_start_at' => $ticketType['sales_start_at'],
-                    'sales_end_at' => $ticketType['sales_end_at'],
-                    'is_active' => $ticketType['is_active'] ?? true,
-                ]);
-            }
-
-            $submittedIds[] = $model->id;
-        }
-
-        $event->ticketTypes()
-            ->whereNotIn('id', $submittedIds)
-            ->update(['is_active' => false]);
+        $this->syncTicketTypes->execute(
+            $event,
+            $snapshot['ticket_types'] ?? []
+        );
     }
 }

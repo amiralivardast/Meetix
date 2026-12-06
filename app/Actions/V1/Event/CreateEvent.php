@@ -3,8 +3,6 @@
 namespace App\Actions\V1\Event;
 
 use App\Enums\EventStatus;
-use App\Enums\EventSubmissionStatus;
-use App\Enums\EventSubmissionType;
 use App\Enums\UserRole;
 use App\Models\Event;
 use App\Models\EventSubmission;
@@ -14,7 +12,12 @@ use Illuminate\Support\Str;
 
 class CreateEvent
 {
-    public function execute(array $data, User $user): Event
+    public function __construct(
+        private readonly CreateEventSubmission $createSubmission,
+        private readonly GenerateUniqueEventSlug $generateSlug
+    ) {}
+
+    public function execute(array $data, User $user): Event|EventSubmission
     {
         return DB::transaction(function () use ($data, $user) {
             $isAdmin = $user->role === UserRole::ADMIN;
@@ -22,7 +25,7 @@ class CreateEvent
             $ticketTypes = $data['ticket_types'];
             unset($data['ticket_types']);
 
-            $slug = $this->generateSlug($data['title']);
+            $slug = $this->generateSlug->execute(Str::slug($data['title']));
 
             $event = Event::create([
                 ...$data,
@@ -35,22 +38,16 @@ class CreateEvent
                 'approved_at' => null,
             ]);
 
-            $snapshot = $this->makeSnapshot($data, $slug, $ticketTypes);
-
             if ($isAdmin) {
                 $this->syncTicketTypes($event, $ticketTypes);
-            } else {
-                EventSubmission::create([
-                    'event_id' => $event->id,
-                    'submitted_by' => $user->id,
-                    'type' => EventSubmissionType::CREATE,
-                    'status' => EventSubmissionStatus::PENDING,
-                    'snapshot' => $snapshot,
-                    'submitted_at' => now(),
-                ]);
+
+                return $event->refresh();
             }
 
-            return $event->refresh();
+            $snapshot = $this->makeSnapshot($data, $slug, $ticketTypes);
+            $event = $event->refresh();
+
+            return $this->createSubmission->execute($event, $user, $snapshot);
         });
     }
 
@@ -97,18 +94,5 @@ class CreateEvent
                 'is_active' => $ticketType['is_active'] ?? true,
             ]);
         }
-    }
-
-    private function generateSlug(string $title): string
-    {
-        $baseSlug = Str::slug($title);
-        $slug = $baseSlug;
-        $counter = 1;
-
-        while (Event::where('slug', $slug)->exists()) {
-            $slug = $baseSlug . '-' . $counter++;
-        }
-
-        return $slug;
     }
 }

@@ -78,4 +78,20 @@ class IndexCategoriesTest extends CategoryTestCase
             ->assertJsonPath('meta.total', 19)
             ->assertJsonCount(15, 'data');
     }
+
+    public static function invalidSearchValues(): array
+    {
+        return [
+            'search must be a string' => [['search' => ['Music']]],
+            'search cannot exceed 255 characters' => [['search' => str_repeat('a', 256)]],
+        ];
+    }
+
+    #[DataProvider('invalidSearchValues')]
+    public function test_invalid_category_search_is_rejected_with_422(array $filters): void
+    {
+        $this->getJson('/api/v1/categories?'.http_build_query($filters))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('search');
+    }
 }

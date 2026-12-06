@@ -3,10 +3,19 @@
 namespace App\Policies;
 
 use App\Enums\UserRole;
+use App\Enums\UserStatus;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 class UserPolicy
 {
+    public function viewProfile(User $user, User $profile): Response
+    {
+        return $user->id === $profile->id && $profile->status === UserStatus::ACTIVE
+            ? Response::allow()
+            : Response::deny('You do not have permission to access this resource.');
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->role === UserRole::ADMIN;

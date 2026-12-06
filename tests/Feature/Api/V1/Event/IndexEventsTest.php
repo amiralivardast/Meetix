@@ -78,4 +78,60 @@ class IndexEventsTest extends EventTestCase
             ->assertJsonPath('meta.per_page', 15)
             ->assertJsonPath('meta.last_page', 2);
     }
+
+    public static function invalidFilters(): array
+    {
+        return [
+            'search must be a string' => [['search' => ['Jazz']], 'search'],
+            'search cannot exceed 255 characters' => [['search' => str_repeat('a', 256)], 'search'],
+            'category id must be an integer' => [['category_id' => 'invalid'], 'category_id'],
+            'location must be a string' => [['location' => ['River']], 'location'],
+            'start from must be a date' => [['start_from' => 'not-a-date'], 'start_from'],
+            'start to must be a date' => [['start_to' => 'not-a-date'], 'start_to'],
+            'status must be a known event status' => [['status' => 'unknown'], 'status'],
+            'organizer id must be an integer' => [['organizer_id' => 'invalid'], 'organizer_id'],
+        ];
+    }
+
+    #[DataProvider('invalidFilters')]
+    public function test_invalid_event_filter_is_rejected_with_422(array $filters, string $field): void
+    {
+        $response = $this->getJson('/api/v1/events?'.http_build_query($filters))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors($field);
+
+        if ($field === 'status') {
+            $response->assertJsonPath('errors.status.0', 'The selected status is invalid.');
+        }
+    }
+
+    public function test_unknown_status_is_rejected_on_personal_and_admin_event_lists(): void
+    {
+        $organizer = $this->makeUser(UserRole::ORGANIZER);
+        $admin = $this->makeUser(UserRole::ADMIN);
+
+        $this->actingAs($organizer)
+            ->getJson('/api/v1/my-events?status=unknown')
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.status.0', 'The selected status is invalid.');
+
+        $this->actingAs($admin)
+            ->getJson('/api/v1/admin/events?status=unknown')
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.status.0', 'The selected status is invalid.');
+    }
+
+    public function test_unauthorized_roles_are_rejected_before_event_filters_are_validated(): void
+    {
+        $customer = $this->makeUser(UserRole::CUSTOMER);
+
+        $this->actingAs($customer)
+            ->getJson('/api/v1/my-events?status=unknown')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'This action is unauthorized.');
+
+        $this->getJson('/api/v1/admin/events?status=unknown')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'This action is unauthorized.');
+    }
 }

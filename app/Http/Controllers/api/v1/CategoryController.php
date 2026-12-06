@@ -7,17 +7,16 @@ use App\Actions\V1\Category\DeleteCategory;
 use App\Actions\V1\Category\UpdateCategory;
 use App\Filters\Api\V1\CategoryFilter;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Category\IndexCategoriesRequest;
 use App\Http\Requests\Api\V1\Category\StoreCategoryRequest;
 use App\Http\Requests\Api\V1\Category\UpdateCategoryRequest;
 use App\Http\Resources\Api\V1\CategoryResource;
 use App\Models\Category;
-use Illuminate\Http\Request;
-use App\Enums\UserRole;
 use Illuminate\Support\Facades\Auth;
 
 class CategoryController extends Controller
 {
-    public function index(Request $request)
+    public function index(IndexCategoriesRequest $request, CategoryFilter $filter)
     {
         Auth::shouldUse('sanctum');
 
@@ -25,15 +24,10 @@ class CategoryController extends Controller
 
         $query = Category::query();
 
-        if ($request->user()?->role !== UserRole::ADMIN) {
-            $query->where('is_active', true);
-        }
-
-        $filter = new CategoryFilter();
-
         $query = $filter->apply(
             $query,
-            $request->query()
+            $request->validated(),
+            $request->user()?->can('viewAnyInactive', Category::class) ?? false
         );
 
         $categories = $query
@@ -48,15 +42,15 @@ class CategoryController extends Controller
     {
         Auth::shouldUse('sanctum');
 
-        $user = Auth::user();
-
         $query = Category::query();
 
-        if ($user?->role !== UserRole::ADMIN) {
+        if (! Auth::user()?->can('viewAnyInactive', Category::class)) {
             $query->where('is_active', true);
         }
 
         $category = $query->findOrFail($category);
+
+        $this->authorize('view', $category);
 
         return new CategoryResource($category);
     }
@@ -94,11 +88,11 @@ class CategoryController extends Controller
         DeleteCategory $action
     ) {
         // بررسی دسترسی قبل از بررسی وجود کتگوری
-        if (request()->user()?->role !== UserRole::ADMIN) {
-            abort(403, 'You do not have permission to delete categories.');
-        }
+        $this->authorize('deleteAny', Category::class);
 
         $category = Category::findOrFail($category);
+
+        $this->authorize('delete', $category);
 
         $action->execute($category);
 

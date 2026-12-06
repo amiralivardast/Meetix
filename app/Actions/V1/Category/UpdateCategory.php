@@ -3,11 +3,14 @@
 namespace App\Actions\V1\Category;
 
 use App\Models\Category;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class UpdateCategory
 {
+    public function __construct(
+        private readonly GenerateUniqueCategorySlug $generateSlug
+    ) {}
+
     public function execute(
         Category $category,
         array $data
@@ -16,20 +19,10 @@ class UpdateCategory
             isset($data['name'])
             && $data['name'] !== $category->name
         ) {
-            $baseSlug = Str::slug($data['name']) ?: 'category';
-
-            $slug = $baseSlug;
-            $counter = 1;
-
-            while (
-                Category::where('slug', $slug)
-                    ->where('id', '!=', $category->id)
-                    ->exists()
-            ) {
-                $slug = $baseSlug.'-'.$counter++;
-            }
-
-            $data['slug'] = $slug;
+            $data['slug'] = $this->generateSlug->execute(
+                $data['name'],
+                $category
+            );
         }
 
         if (

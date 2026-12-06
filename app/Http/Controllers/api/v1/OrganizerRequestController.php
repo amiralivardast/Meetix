@@ -6,18 +6,19 @@ use App\Actions\V1\Organizer\CancelOrganizerRequest;
 use App\Actions\V1\Organizer\CreateOrganizerRequest;
 use App\Actions\V1\Organizer\ReviewOrganizerRequest;
 use App\Enums\OrganizerRequestStatus;
-use App\Enums\UserRole;
+use App\Filters\Api\V1\OrganizerRequestFilter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Organizer\RejectOrganizerRequest as RejectRequest;
 use App\Http\Requests\Api\V1\Organizer\StoreOrganizerRequest;
 use App\Http\Resources\Api\V1\OrganizerRequestResource;
+use App\Http\Resources\Api\V1\OrganizerRequest\OrganizerRequestCollection;
 use App\Models\OrganizerRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class OrganizerRequestController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, OrganizerRequestFilter $filter): OrganizerRequestCollection
     {
         $user = $request->user();
 
@@ -26,36 +27,17 @@ class OrganizerRequestController extends Controller
         $query = OrganizerRequest::query()
             ->with(['user', 'reviewer']);
 
-        if ($user->role === UserRole::ADMIN) {
-            // Pending requests first, then other statuses.
-            $query->orderByRaw('
-            CASE
-                WHEN status = ? THEN 0
-                WHEN status = ? THEN 2
-                ELSE 1
-            END
-        ', [
-                OrganizerRequestStatus::PENDING->value,
-                OrganizerRequestStatus::CANCELLED->value,
-            ]);
-        } else {
-            // Users can only see their own requests.
-            $query->where('user_id', $user->id);
-        }
+        $filter->apply(
+            $query,
+            $user->id,
+            $user->can('viewAll', OrganizerRequest::class)
+        );
 
         $requests = $query
             ->orderByDesc('created_at')
             ->paginate(15);
 
-        return response()->json([
-            'data' => OrganizerRequestResource::collection($requests),
-            'meta' => [
-                'current_page' => $requests->currentPage(),
-                'last_page' => $requests->lastPage(),
-                'per_page' => $requests->perPage(),
-                'total' => $requests->total(),
-            ],
-        ]);
+        return new OrganizerRequestCollection($requests);
     }
 
     public function store(
@@ -80,9 +62,11 @@ class OrganizerRequestController extends Controller
         $user = $request->user();
 
         // Admin can access all organizer requests.
-        if ($user->role === UserRole::ADMIN) {
+        if ($user->can('viewAll', OrganizerRequest::class)) {
             $organizerRequest = OrganizerRequest::with(['user', 'reviewer'])
                 ->findOrFail($organizerRequest);
+
+            $this->authorize('view', $organizerRequest);
 
             return new JsonResponse([
                 'data' => new OrganizerRequestResource($organizerRequest),
@@ -101,6 +85,8 @@ class OrganizerRequestController extends Controller
             'You do not have permission to access this organizer request.'
         );
 
+        $this->authorize('view', $organizerRequest);
+
         return new JsonResponse([
             'data' => new OrganizerRequestResource($organizerRequest),
         ]);
@@ -112,11 +98,7 @@ class OrganizerRequestController extends Controller
         ReviewOrganizerRequest $action
     ): JsonResponse {
         // Check role before searching for the request.
-        abort_unless(
-            $request->user()->role === UserRole::ADMIN,
-            403,
-            'You do not have permission to approve organizer requests.'
-        );
+        $this->authorize('approveAny', OrganizerRequest::class);
 
         $organizerRequest = OrganizerRequest::findOrFail($organizerRequest);
 
@@ -164,11 +146,7 @@ class OrganizerRequestController extends Controller
         $user = $request->user();
 
         // Only customers can cancel their own requests.
-        abort_unless(
-            $user->role === UserRole::CUSTOMER,
-            403,
-            'Only customers can cancel organizer requests.'
-        );
+        $this->authorize('cancelOwn', OrganizerRequest::class);
 
         // Find only the request owned by the authenticated customer.
         $organizerRequest = OrganizerRequest::query()

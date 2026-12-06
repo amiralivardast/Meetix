@@ -71,6 +71,31 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         ]);
     }
 
+    public function test_approval_adds_a_suffix_if_the_snapshot_slug_was_taken_after_submission(): void
+    {
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $event = $this->makeEvent(owner: $owner, status: EventStatus::PENDING);
+        $this->makeEvent(attributes: [
+            'title' => 'Occupied title',
+            'slug' => 'occupied-title',
+        ]);
+        $submission = $this->makeSubmission(
+            $event,
+            $owner,
+            EventSubmissionType::CREATE,
+            snapshot: $this->snapshot($event, [
+                'title' => 'Approved title',
+                'slug' => 'occupied-title',
+            ])
+        );
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/approve")
+            ->assertOk();
+
+        $this->assertSame('occupied-title-1', $event->fresh()->slug);
+    }
+
     public function test_guest_customer_and_organizer_cannot_approve(): void
     {
         $owner = $this->makeUser(UserRole::ORGANIZER);

@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Actions\V1\TicketType\CreateTicketType;
 use App\Actions\V1\TicketType\DeleteTicketType;
 use App\Actions\V1\TicketType\UpdateTicketType;
-use App\Enums\UserRole;
+use App\Filters\Api\V1\TicketTypeFilter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\TicketType\StoreTicketTypeRequest;
 use App\Http\Requests\Api\V1\TicketType\UpdateTicketTypeRequest;
@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Gate;
 
 class TicketTypeController extends Controller
 {
-    public function index(Request $request, string $event)
+    public function index(Request $request, string $event, TicketTypeFilter $filter)
     {
         Auth::shouldUse('sanctum');
 
@@ -32,11 +32,12 @@ class TicketTypeController extends Controller
             'Event not found.'
         );
 
-        $query = $event->ticketTypes();
+        $query = $event->ticketTypes()->getQuery();
 
-        if (! $this->canManageEvent($request, $event)) {
-            $query->where('is_active', true);
-        }
+        $query = $filter->apply(
+            $query,
+            $this->canManageEvent($request, $event)
+        );
 
         $ticketTypes = $query
             ->latest()
@@ -60,12 +61,11 @@ class TicketTypeController extends Controller
             'Ticket type not found.'
         );
 
-        if (
-            ! $ticketType->is_active &&
-            ! $this->canManageEvent($request, $ticketType->event)
-        ) {
-            abort(404, 'Ticket type not found.');
-        }
+        abort_unless(
+            Gate::allows('view', $ticketType),
+            404,
+            'Ticket type not found.'
+        );
 
         return new TicketTypeResource($ticketType);
     }
@@ -115,14 +115,6 @@ class TicketTypeController extends Controller
         Request $request,
         Event $event
     ): bool {
-        $user = $request->user();
-
-        return $user !== null && (
-            $user->role === UserRole::ADMIN ||
-            (
-                $user->role === UserRole::ORGANIZER &&
-                $event->organizer_id === $user->id
-            )
-        );
+        return $request->user()?->can('manageTicketTypes', $event) ?? false;
     }
 }

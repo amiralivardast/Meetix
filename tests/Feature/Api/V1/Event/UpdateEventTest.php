@@ -32,6 +32,22 @@ class UpdateEventTest extends EventTestCase
         $this->assertDatabaseHas('ticket_types', ['id' => $ticket->id, 'price' => 1700]);
     }
 
+    public function test_admin_event_slug_ignores_its_current_value_but_avoids_another_events_slug(): void
+    {
+        $event = $this->makeEvent();
+        $this->makeEvent(attributes: [
+            'title' => 'Occupied Title',
+            'slug' => 'occupied-title',
+        ]);
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->patchJson("/api/v1/events/{$event->id}", [
+            'title' => 'Occupied Title',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.attributes.slug', 'occupied-title-1');
+    }
+
     public function test_owner_patch_to_published_event_creates_review_submission_without_changing_live_data(): void
     {
         $owner = $this->makeUser(UserRole::ORGANIZER);

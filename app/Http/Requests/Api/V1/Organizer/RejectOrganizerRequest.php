@@ -2,19 +2,15 @@
 
 namespace App\Http\Requests\Api\V1\Organizer;
 
-use App\Enums\UserRole;
-use Illuminate\Auth\Access\AuthorizationException;
+use App\Models\OrganizerRequest;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 class RejectOrganizerRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        if ($this->user()?->role !== UserRole::ADMIN) {
-            throw new AuthorizationException(
-                'You do not have permission to reject organizer requests.'
-            );
-        }
+        Gate::authorize('rejectAny', OrganizerRequest::class);
 
         return true;
     }

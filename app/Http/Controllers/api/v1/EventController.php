@@ -4,27 +4,26 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\V1\Event\CreateEvent;
 use App\Actions\V1\Event\DeleteEvent;
-use App\Actions\V1\Event\ReviewEvent;
 use App\Actions\V1\Event\UpdateEvent;
 use App\Enums\EventStatus;
-use App\Enums\EventSubmissionStatus;
-use App\Enums\UserRole;
 use App\Filters\Api\V1\EventFilter;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Api\V1\Event\RejectEventRequest;
+use App\Http\Requests\Api\V1\Event\IndexEventsRequest;
 use App\Http\Requests\Api\V1\Event\ReplaceEventRequest;
 use App\Http\Requests\Api\V1\Event\StoreEventRequest;
 use App\Http\Requests\Api\V1\Event\UpdateEventRequest;
 use App\Http\Resources\Api\V1\EventResource;
 use App\Http\Resources\Api\V1\EventSubmissionResource;
+use App\Http\Resources\Api\V1\Event\EventSubmissionCreatedResource;
 use App\Models\Event;
 use App\Models\EventSubmission;
+use App\Queries\Api\V1\Event\GetEventDetails;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class EventController extends Controller
 {
-    public function index(Request $request, EventFilter $filter)
+    public function index(IndexEventsRequest $request, EventFilter $filter)
     {
         Auth::shouldUse('sanctum');
 
@@ -38,7 +37,7 @@ class EventController extends Controller
             });
 
         $events = $filter
-            ->apply($query, $request->query())
+            ->apply($query, $request->validated())
             ->latest()
             ->paginate(15)
             ->withQueryString();
@@ -48,76 +47,41 @@ class EventController extends Controller
 
     public function store(StoreEventRequest $request, CreateEvent $action)
     {
-        $event = $action->execute(
+        $result = $action->execute(
             $request->validated(),
             $request->user()
         );
 
-        $event->load(['category', 'organizer', 'ticketTypes']);
+        if ($result instanceof EventSubmission) {
+            $event = $result->event->load([
+                'category',
+                'organizer',
+                'ticketTypes',
+            ]);
 
-        if ($request->user()->role === UserRole::ADMIN) {
-            return (new EventResource($event))
-                ->response()
-                ->setStatusCode(201);
+            return (new EventSubmissionCreatedResource([
+                'event' => $event,
+                'submission' => $result,
+            ]))->response()->setStatusCode(201);
         }
 
-        $submission = $event->submissions()
-            ->where('status', EventSubmissionStatus::PENDING)
-            ->latest()
-            ->first();
+        $result->load(['category', 'organizer', 'ticketTypes']);
 
-        return response()->json([
-            'data' => new EventResource($event),
-            'submission' => new EventSubmissionResource($submission),
-        ], 201);
+        return (new EventResource($result))
+            ->response()
+            ->setStatusCode(201);
     }
 
-    public function show(string $event, Request $request)
-    {
+    public function show(
+        string $event,
+        Request $request,
+        GetEventDetails $getEventDetails
+    ) {
         Auth::shouldUse('sanctum');
 
-        $event = Event::find($event);
+        $event = $getEventDetails->execute($event, $request->user());
 
         abort_if(! $event, 404, 'Event not found.');
-
-        $user = $request->user();
-
-        $canManage = $user && (
-            $user->role === UserRole::ADMIN ||
-            (
-                $user->role === UserRole::ORGANIZER &&
-                $event->organizer_id === $user->id
-            )
-        );
-
-        $ticketTypes = $event->ticketTypes();
-
-        if (! $canManage) {
-
-            abort_if(
-                $event->status !== EventStatus::PUBLISHED,
-                404,
-                'Event not found.'
-            );
-
-            // Public users can see active ticket types,
-            // even if their capacity is fully reserved.
-            $ticketTypes->where('is_active', true);
-
-            // Hide events without any active ticket type.
-            abort_unless(
-                $ticketTypes->exists(),
-                404,
-                'Event not found.'
-            );
-        }
-
-        $event->setRelation(
-            'ticketTypes',
-            $ticketTypes->get()
-        );
-
-        $event->loadMissing(['category', 'organizer']);
 
         $this->authorize('view', $event);
 
@@ -181,59 +145,8 @@ class EventController extends Controller
         ]);
     }
 
-    public function approve(
-        Request $request,
-        string $event,
-        ReviewEvent $action
-    ) {
-        abort_unless(
-            $request->user()->role === UserRole::ADMIN,
-            403,
-            'You are not authorized to approve events.'
-        );
-
-        $event = Event::findOrFail($event);
-
-        $this->authorize('approve', $event);
-
-        $event = $action->execute(
-            $event,
-            $request->user(),
-            true
-        );
-
-        return new EventResource($event);
-    }
-
-    public function reject(
-        RejectEventRequest $request,
-        string $event,
-        ReviewEvent $action
-    ) {
-        abort_unless(
-            $request->user()->role === UserRole::ADMIN,
-            403,
-            'You are not authorized to reject events.'
-        );
-
-        $event = Event::findOrFail($event);
-
-        $this->authorize('reject', $event);
-
-        $event = $action->execute(
-            $event,
-            $request->user(),
-            false,
-            $request->validated('rejection_reason')
-        );
-
-        return new EventResource($event);
-    }
-
-    public function myEvents(Request $request, EventFilter $filter)
+    public function myEvents(IndexEventsRequest $request, EventFilter $filter)
     {
-        $this->authorize('viewOwn', Event::class);
-
         $user = $request->user();
 
         $query = Event::query()
@@ -241,7 +154,7 @@ class EventController extends Controller
             ->where('organizer_id', $user->id);
 
         $events = $filter
-            ->apply($query, $request->query())
+            ->apply($query, $request->validated())
             ->latest()
             ->paginate(15)
             ->withQueryString();
@@ -249,10 +162,8 @@ class EventController extends Controller
         return EventResource::collection($events);
     }
 
-    public function adminIndex(Request $request, EventFilter $filter)
+    public function adminIndex(IndexEventsRequest $request, EventFilter $filter)
     {
-        $this->authorize('manageAny', Event::class);
-
         $query = Event::query()
             ->with([
                 'category',
@@ -269,7 +180,7 @@ class EventController extends Controller
             ->orderBy('start_at', 'asc');
 
         $events = $filter
-            ->apply($query, $request->query())
+            ->apply($query, $request->validated())
             ->latest()
             ->paginate(15)
             ->withQueryString();

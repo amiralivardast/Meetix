@@ -34,6 +34,25 @@ class UpdateCategoryTest extends CategoryTestCase
         ]);
     }
 
+    public function test_updated_category_slug_gets_a_suffix_when_another_category_uses_it(): void
+    {
+        $category = $this->makeCategory([
+            'name' => 'Original Category',
+            'slug' => 'original-category',
+        ]);
+        $this->makeCategory([
+            'name' => 'Reserved Slug Category',
+            'slug' => 'target-category',
+        ]);
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->patchJson("/api/v1/categories/{$category->id}", [
+            'name' => 'Target Category',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.attributes.slug', 'target-category-1');
+    }
+
     public function test_admin_can_set_optional_fields_to_null_or_false(): void
     {
         $category = $this->makeCategory(['description' => 'Description']);

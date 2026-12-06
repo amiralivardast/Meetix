@@ -15,6 +15,12 @@ use Illuminate\Validation\ValidationException;
 
 class UpdateEvent
 {
+    public function __construct(
+        private readonly UpdateEventSubmission $updateSubmission,
+        private readonly SyncEventTicketTypes $syncTicketTypes,
+        private readonly GenerateUniqueEventSlug $generateSlug
+    ) {}
+
     public function execute(
         User $user,
         Event $event,
@@ -45,7 +51,7 @@ class UpdateEvent
                 $event->update($data);
 
                 if ($ticketTypes !== null) {
-                    $this->syncTicketTypes($event, $ticketTypes);
+                    $this->syncTicketTypes->execute($event, $ticketTypes);
                 }
 
                 return $event->refresh();
@@ -93,12 +99,13 @@ class UpdateEvent
                     $snapshot['ticket_types']
                 );
 
-                $pendingSubmission->update([
-                    'snapshot' => $snapshot,
-                    'submitted_at' => now(),
-                ]);
-
-                return $pendingSubmission->refresh();
+                return $this->updateSubmission->execute(
+                    $event,
+                    $user,
+                    EventSubmissionType::CREATE,
+                    $snapshot,
+                    $pendingSubmission
+                );
             }
 
             if ($pendingSubmission) {
@@ -137,14 +144,12 @@ class UpdateEvent
                 ? EventSubmissionType::UPDATE
                 : EventSubmissionType::CREATE;
 
-            return EventSubmission::create([
-                'event_id' => $event->id,
-                'submitted_by' => $user->id,
-                'type' => $type,
-                'status' => EventSubmissionStatus::PENDING,
-                'snapshot' => $snapshot,
-                'submitted_at' => now(),
-            ]);
+            return $this->updateSubmission->execute(
+                $event,
+                $user,
+                $type,
+                $snapshot
+            );
         });
     }
 
@@ -195,8 +200,8 @@ class UpdateEvent
             isset($data['title']) &&
             $data['title'] !== $snapshot['title']
         ) {
-            $snapshot['slug'] = $this->generateSlug(
-                $data['title'],
+            $snapshot['slug'] = $this->generateSlug->execute(
+                Str::slug($data['title']),
                 $event
             );
         }
@@ -244,65 +249,6 @@ class UpdateEvent
         }
     }
 
-    private function syncTicketTypes(
-        Event $event,
-        array $ticketTypes
-    ): void {
-        $submittedIds = [];
-
-        foreach ($ticketTypes as $ticketType) {
-            if (! empty($ticketType['id'])) {
-                $model = $event->ticketTypes()
-                    ->lockForUpdate()
-                    ->find($ticketType['id']);
-
-                if (! $model) {
-                    throw ValidationException::withMessages([
-                        'ticket_types' => [
-                            'A ticket type does not belong to this event.',
-                        ],
-                    ]);
-                }
-
-                if ($ticketType['capacity'] < $model->reserved_quantity) {
-                    throw ValidationException::withMessages([
-                        'ticket_types' => [
-                            'Capacity cannot be lower than reserved quantity.',
-                        ],
-                    ]);
-                }
-
-                $model->update([
-                    'name' => $ticketType['name'],
-                    'description' => $ticketType['description'] ?? null,
-                    'price' => $ticketType['price'],
-                    'capacity' => $ticketType['capacity'],
-                    'sales_start_at' => $ticketType['sales_start_at'],
-                    'sales_end_at' => $ticketType['sales_end_at'],
-                    'is_active' => $ticketType['is_active'] ?? true,
-                ]);
-
-                $submittedIds[] = $model->id;
-            } else {
-                $model = $event->ticketTypes()->create([
-                    'name' => $ticketType['name'],
-                    'description' => $ticketType['description'] ?? null,
-                    'price' => $ticketType['price'],
-                    'capacity' => $ticketType['capacity'],
-                    'sales_start_at' => $ticketType['sales_start_at'],
-                    'sales_end_at' => $ticketType['sales_end_at'],
-                    'is_active' => $ticketType['is_active'] ?? true,
-                ]);
-
-                $submittedIds[] = $model->id;
-            }
-        }
-
-        $event->ticketTypes()
-            ->whereNotIn('id', $submittedIds)
-            ->update(['is_active' => false]);
-    }
-
     private function updateSlug(array &$data, Event $event): void
     {
         if (
@@ -312,28 +258,9 @@ class UpdateEvent
             return;
         }
 
-        $data['slug'] = $this->generateSlug(
-            $data['title'],
+        $data['slug'] = $this->generateSlug->execute(
+            Str::slug($data['title']),
             $event
         );
-    }
-
-    private function generateSlug(
-        string $title,
-        Event $event
-    ): string {
-        $baseSlug = Str::slug($title);
-        $slug = $baseSlug;
-        $counter = 1;
-
-        while (
-            Event::where('slug', $slug)
-                ->where('id', '!=', $event->id)
-                ->exists()
-        ) {
-            $slug = $baseSlug.'-'.$counter++;
-        }
-
-        return $slug;
     }
 }

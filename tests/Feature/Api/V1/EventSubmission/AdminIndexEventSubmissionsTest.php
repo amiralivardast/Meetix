@@ -124,4 +124,30 @@ class AdminIndexEventSubmissionsTest extends EventSubmissionTestCase
 
         $this->assertModelExists($update);
     }
+
+    public function test_admin_submission_filters_reject_invalid_type_and_search_with_422(): void
+    {
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->getJson('/api/v1/admin/event-submissions?type=unknown')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('type');
+
+        $this->getJson('/api/v1/admin/event-submissions?search%5B%5D=event')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('search');
+
+        $this->getJson('/api/v1/admin/event-submissions?search='.str_repeat('a', 256))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('search');
+    }
+
+    public function test_non_admin_is_forbidden_before_invalid_filter_values_are_validated(): void
+    {
+        $this->actingAs($this->makeUser(UserRole::CUSTOMER));
+
+        $this->getJson('/api/v1/admin/event-submissions?status=unknown')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'You are not authorized to view event submissions.');
+    }
 }

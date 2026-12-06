@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Queries\Api\V1\Event;
+
+use App\Enums\EventStatus;
+use App\Models\Event;
+use App\Models\User;
+
+class GetEventDetails
+{
+    public function execute(string $eventId, ?User $user): ?Event
+    {
+        $event = Event::find($eventId);
+
+        if (! $event) {
+            return null;
+        }
+
+        $canManage = $user?->can('manageTicketTypes', $event) ?? false;
+        $ticketTypes = $event->ticketTypes();
+
+        if (! $canManage) {
+            if ($event->status !== EventStatus::PUBLISHED) {
+                return null;
+            }
+
+            $ticketTypes->where('is_active', true);
+
+            if (! $ticketTypes->exists()) {
+                return null;
+            }
+        }
+
+        $event->setRelation('ticketTypes', $ticketTypes->get());
+        $event->loadMissing(['category', 'organizer']);
+
+        return $event;
+    }
+}
