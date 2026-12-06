@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Api\V1\TicketType;
 
+use App\Enums\UserRole;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,7 +11,13 @@ class StoreTicketTypeRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->role === \App\Enums\UserRole::ADMIN;
+        if ($this->user()?->role !== UserRole::ADMIN) {
+            throw new AuthorizationException(
+                'Only administrators can create ticket types.'
+            );
+        }
+
+        return true;
     }
 
     public function rules(): array

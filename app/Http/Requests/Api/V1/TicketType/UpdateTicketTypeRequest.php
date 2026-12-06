@@ -2,19 +2,26 @@
 
 namespace App\Http\Requests\Api\V1\TicketType;
 
+use Carbon\Carbon;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
-use Carbon\Carbon;
 
 class UpdateTicketTypeRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can(
+        if (! $this->user()?->can(
             'update',
             $this->route('ticketType')
-        ) ?? false;
+        )) {
+            throw new AuthorizationException(
+                'Only administrators can update ticket types.'
+            );
+        }
+
+        return true;
     }
 
     public function rules(): array
@@ -78,6 +85,13 @@ class UpdateTicketTypeRequest extends FormRequest
     {
         return [
             function (Validator $validator) {
+                if (
+                    $validator->errors()->has('sales_start_at') ||
+                    $validator->errors()->has('sales_end_at')
+                ) {
+                    return;
+                }
+
                 $ticketType = $this->route('ticketType');
 
                 $startAt = $this->input(

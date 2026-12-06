@@ -81,8 +81,13 @@
 
 ## انواع بلیت
 
-- [ ] `GET /api/v1/events/{event}/ticket-types`
-- [ ] `GET /api/v1/ticket-types/{ticketType}`
-- [ ] `POST /api/v1/events/{event}/ticket-types`
-- [ ] `PATCH /api/v1/ticket-types/{ticketType}`
-- [ ] `DELETE /api/v1/ticket-types/{ticketType}`
+- [x] `GET /api/v1/events/{event}/ticket-types` — [IndexTicketTypesTest.php](Feature/Api/V1/TicketType/IndexTicketTypesTest.php)
+  - دسترسی عمومی به رویداد منتشرشده، پنهان‌بودن رویداد منتشرنشده با `404` و پیام یکسان با رویداد ناموجود، پنهان‌بودن بلیت غیرفعال از کاربران عادی، دسترسی مالک و ادمین و صفحه‌بندی
+- [x] `GET /api/v1/ticket-types/{ticketType}` — [ShowTicketTypeTest.php](Feature/Api/V1/TicketType/ShowTicketTypeTest.php)
+  - دسترسی نقش‌ها، پنهان‌بودن بلیت رویداد منتشرنشده با `404` و پیام یکسان با بلیت ناموجود، بلیت غیرفعال، پاسخ منابع و محاسبه‌ی ظرفیت قابل فروش و وضعیت تکمیل
+- [x] `POST /api/v1/events/{event}/ticket-types` — [StoreTicketTypeTest.php](Feature/Api/V1/TicketType/StoreTicketTypeTest.php)
+  - فقط ادمین با پیام اختصاصی منع دسترسی، اعتبارسنجی فیلدهای ضروری و اختیاری، تاریخ فروش، یکتایی نام در محدوده‌ی رویداد، جلوگیری از تغییر رویداد از ورودی و رویداد ناموجود
+- [x] `PATCH /api/v1/ticket-types/{ticketType}` — [UpdateTicketTypeTest.php](Feature/Api/V1/TicketType/UpdateTicketTypeTest.php)
+  - فقط ادمین با پیام اختصاصی منع دسترسی، ویرایش جزئی، اعتبارسنجی تاریخ‌های نامعتبر و مقایسه‌ی بازه‌ی فروش، یکتایی نام، ظرفیت رزروشده و جلوگیری از تغییر رویداد از ورودی
+- [x] `DELETE /api/v1/ticket-types/{ticketType}` — [DeleteTicketTypeTest.php](Feature/Api/V1/TicketType/DeleteTicketTypeTest.php)
+  - فقط ادمین، جلوگیری از حذف بلیت دارای رزرو و پاسخ حذف موفق

@@ -14,18 +14,27 @@ use App\Models\Event;
 use App\Models\TicketType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class TicketTypeController extends Controller
 {
-    public function index(Request $request, Event $event)
+    public function index(Request $request, string $event)
     {
         Auth::shouldUse('sanctum');
 
-        $this->authorize('view', $event);
+        $event = Event::find($event);
+
+        abort_if(! $event, 404, 'Event not found.');
+
+        abort_unless(
+            Gate::allows('view', $event),
+            404,
+            'Event not found.'
+        );
 
         $query = $event->ticketTypes();
 
-        if (!$this->canManageEvent($request, $event)) {
+        if (! $this->canManageEvent($request, $event)) {
             $query->where('is_active', true);
         }
 
@@ -37,19 +46,25 @@ class TicketTypeController extends Controller
         return TicketTypeResource::collection($ticketTypes);
     }
 
-    public function show(Request $request, TicketType $ticketType)
+    public function show(Request $request, string $ticketType)
     {
         Auth::shouldUse('sanctum');
 
-        $ticketType->loadMissing('event');
+        $ticketType = TicketType::with('event')->find($ticketType);
 
-        $this->authorize('view', $ticketType->event);
+        abort_if(! $ticketType, 404, 'Ticket type not found.');
+
+        abort_unless(
+            Gate::allows('view', $ticketType->event),
+            404,
+            'Ticket type not found.'
+        );
 
         if (
-            !$ticketType->is_active &&
-            !$this->canManageEvent($request, $ticketType->event)
+            ! $ticketType->is_active &&
+            ! $this->canManageEvent($request, $ticketType->event)
         ) {
-            abort(404);
+            abort(404, 'Ticket type not found.');
         }
 
         return new TicketTypeResource($ticketType);
