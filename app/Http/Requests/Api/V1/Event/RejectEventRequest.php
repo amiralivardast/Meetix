@@ -19,7 +19,7 @@ class RejectEventRequest extends FormRequest
                 'required',
                 'string',
                 'min:5',
-                'max:1000',
+                'max:2000',
             ],
         ];
     }

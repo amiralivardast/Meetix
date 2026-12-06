@@ -9,10 +9,7 @@ class StoreTicketTypeRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can(
-            'update',
-            $this->route('event')
-        ) ?? false;
+        return $this->user()?->role === \App\Enums\UserRole::ADMIN;
     }
 
     public function rules(): array

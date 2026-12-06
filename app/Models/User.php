@@ -74,4 +74,14 @@ class User extends Authenticatable
             'event_id'
         )->withPivot('created_at');
     }
+
+    public function submittedEventSubmissions(): HasMany
+    {
+        return $this->hasMany(EventSubmission::class, 'submitted_by');
+    }
+
+    public function reviewedEventSubmissions(): HasMany
+    {
+        return $this->hasMany(EventSubmission::class, 'reviewed_by');
+    }
 }

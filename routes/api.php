@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\OrganizerRequestController;
 use App\Http\Controllers\Api\V1\EventController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\EventSubmissionController;
 use App\Http\Controllers\Api\V1\TicketTypeController;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
@@ -98,12 +99,31 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('/events/{event}', [EventController::class, 'destroy'])
             ->name('events.destroy');
 
-        // Admin Review
-        Route::patch('/events/{event}/approve', [EventController::class, 'approve'])
-            ->name('events.approve');
+        // Event submissions
+        Route::get('/my-event-submissions', [
+            EventSubmissionController::class,
+            'mySubmissions',
+        ])->name('event-submissions.mine');
 
-        Route::patch('/events/{event}/reject', [EventController::class, 'reject'])
-            ->name('events.reject');
+        Route::get('/admin/event-submissions', [
+            EventSubmissionController::class,
+            'adminIndex',
+        ])->name('admin.event-submissions.index');
+
+        Route::get('/event-submissions/{eventSubmission}', [
+            EventSubmissionController::class,
+            'show',
+        ])->name('event-submissions.show');
+
+        Route::patch('/admin/event-submissions/{eventSubmission}/approve', [
+            EventSubmissionController::class,
+            'approve',
+        ])->name('admin.event-submissions.approve');
+
+        Route::patch('/admin/event-submissions/{eventSubmission}/reject', [
+            EventSubmissionController::class,
+            'reject',
+        ])->name('admin.event-submissions.reject');
 
         // My Events - Organizer and Admin
         Route::get('/my-events', [EventController::class, 'myEvents'])

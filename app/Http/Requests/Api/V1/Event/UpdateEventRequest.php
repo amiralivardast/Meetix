@@ -2,13 +2,15 @@
 
 namespace App\Http\Requests\Api\V1\Event;
 
-use App\Models\Event;
+use App\Http\Requests\Api\V1\Event\Concerns\ValidatesEventTicketTypes;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class UpdateEventRequest extends FormRequest
 {
+    use ValidatesEventTicketTypes;
+
     public function authorize(): bool
     {
         return $this->user()?->can('update', $this->route('event')) ?? false;
@@ -21,19 +23,33 @@ class UpdateEventRequest extends FormRequest
                 'sometimes',
                 'required',
                 'integer',
-                Rule::exists('categories', 'id')
-                    ->where('is_active', true),
+                Rule::exists('categories', 'id')->where('is_active', true),
             ],
 
             'title' => ['sometimes', 'required', 'string', 'min:3', 'max:255'],
-
             'description' => ['sometimes', 'required', 'string'],
-
             'location' => ['sometimes', 'required', 'string', 'max:255'],
-
             'start_at' => ['sometimes', 'required', 'date', 'after:now'],
-
             'end_at' => ['sometimes', 'required', 'date'],
+
+            'ticket_types' => ['sometimes', 'required', 'array', 'min:1'],
+            'ticket_types.*.id' => [
+                'present',
+                'nullable',
+                'integer',
+                Rule::exists('ticket_types', 'id'),
+            ],
+            'ticket_types.*.name' => ['required', 'string', 'max:255'],
+            'ticket_types.*.description' => ['nullable', 'string'],
+            'ticket_types.*.price' => ['required', 'integer', 'min:0'],
+            'ticket_types.*.capacity' => ['required', 'integer', 'min:1'],
+            'ticket_types.*.sales_start_at' => ['required', 'date'],
+            'ticket_types.*.sales_end_at' => [
+                'required',
+                'date',
+                'after:ticket_types.*.sales_start_at',
+            ],
+            'ticket_types.*.is_active' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -43,19 +59,10 @@ class UpdateEventRequest extends FormRequest
             function (Validator $validator) {
                 $event = $this->route('event');
 
-                $startAt = $this->input(
-                    'start_at',
-                    $event->start_at
-                );
+                $startAt = $this->input('start_at', $event->start_at);
+                $endAt = $this->input('end_at', $event->end_at);
 
-                $endAt = $this->input(
-                    'end_at',
-                    $event->end_at
-                );
-
-                if (
-                    strtotime($endAt) <= strtotime($startAt)
-                ) {
+                if (strtotime($endAt) <= strtotime($startAt)) {
                     $validator->errors()->add(
                         'end_at',
                         'The end date must be after the start date.'

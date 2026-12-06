@@ -18,9 +18,12 @@ use App\Http\Resources\Api\V1\EventResource;
 
 use App\Enums\UserRole;
 use App\Enums\EventStatus;
+use App\Enums\EventSubmissionStatus;
 use App\Filters\Api\V1\EventFilter;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
+use App\Models\EventSubmission;
+use App\Http\Resources\Api\V1\EventSubmissionResource;
 
 class EventController extends Controller
 {
@@ -46,20 +49,30 @@ class EventController extends Controller
         return EventResource::collection($events);
     }
 
-    public function store(
-        StoreEventRequest $request,
-        CreateEvent $action
-    ) {
+    public function store(StoreEventRequest $request, CreateEvent $action)
+    {
         $event = $action->execute(
             $request->validated(),
             $request->user()
         );
 
-        $event->load(['category', 'organizer']);
+        $event->load(['category', 'organizer', 'ticketTypes']);
 
-        return (new EventResource($event))
-            ->response()
-            ->setStatusCode(201);
+        if ($request->user()->role === UserRole::ADMIN) {
+            return (new EventResource($event))
+                ->response()
+                ->setStatusCode(201);
+        }
+
+        $submission = $event->submissions()
+            ->where('status', EventSubmissionStatus::PENDING)
+            ->latest()
+            ->first();
+
+        return response()->json([
+            'data' => new EventResource($event),
+            'submission' => new EventSubmissionResource($submission),
+        ], 201);
     }
 
     public function show(string $event, Request $request)
@@ -119,15 +132,13 @@ class EventController extends Controller
         Event $event,
         UpdateEvent $action
     ) {
-        $updatedEvent = $action->execute(
-            $request->user(),
-            $event,
-            $request->validated()
+        return $this->updateEventResponse(
+            $action->execute(
+                $request->user(),
+                $event,
+                $request->validated()
+            )
         );
-
-        $updatedEvent->load(['category', 'organizer']);
-
-        return new EventResource($updatedEvent);
     }
 
     public function update(
@@ -135,15 +146,29 @@ class EventController extends Controller
         Event $event,
         UpdateEvent $action
     ) {
-        $updatedEvent = $action->execute(
-            $request->user(),
-            $event,
-            $request->validated()
+        return $this->updateEventResponse(
+            $action->execute(
+                $request->user(),
+                $event,
+                $request->validated()
+            )
         );
+    }
 
-        $updatedEvent->load(['category', 'organizer']);
+    private function updateEventResponse(Event|EventSubmission $result)
+    {
+        if ($result instanceof EventSubmission) {
+            $result->load(['event', 'submitter', 'reviewer']);
 
-        return new EventResource($updatedEvent);
+            return response()->json([
+                'message' => 'Event changes submitted for review.',
+                'data' => new EventSubmissionResource($result),
+            ]);
+        }
+
+        $result->load(['category', 'organizer', 'ticketTypes']);
+
+        return new EventResource($result);
     }
 
     public function destroy(
@@ -232,7 +257,14 @@ class EventController extends Controller
         $this->authorize('manageAny', Event::class);
 
         $query = Event::query()
-            ->with(['category', 'organizer']);
+            ->with(['category', 'organizer', 'ticketTypes'])
+            ->orderByRaw("
+                CASE status
+                    WHEN 'pending' THEN 1
+                    ELSE 6
+                END
+            ")
+            ->orderBy('start_at', 'asc');
 
         $events = $filter
             ->apply($query, $request->query())

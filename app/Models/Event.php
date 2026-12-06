@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
+
 class Event extends Model
 {
     use HasFactory;
@@ -77,5 +78,10 @@ class Event extends Model
             'event_id',
             'user_id'
         )->withPivot('created_at');
+    }
+
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(EventSubmission::class);
     }
 }

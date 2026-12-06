@@ -2,15 +2,17 @@
 
 namespace App\Http\Requests\Api\V1\Event;
 
-use App\Models\Event;
+use App\Http\Requests\Api\V1\Event\Concerns\ValidatesEventTicketTypes;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreEventRequest extends FormRequest
 {
+    use ValidatesEventTicketTypes;
+
     public function authorize(): bool
     {
-        return $this->user()?->can('create', Event::class) ?? false;
+        return $this->user()?->can('create', \App\Models\Event::class) ?? false;
     }
 
     public function rules(): array
@@ -19,19 +21,16 @@ class StoreEventRequest extends FormRequest
             'category_id' => [
                 'required',
                 'integer',
-                Rule::exists('categories', 'id')
-                    ->where('is_active', true),
+                Rule::exists('categories', 'id')->where('is_active', true),
             ],
 
             'title' => ['required', 'string', 'min:3', 'max:255'],
-
             'description' => ['required', 'string'],
-
             'location' => ['required', 'string', 'max:255'],
-
             'start_at' => ['required', 'date', 'after:now'],
-
             'end_at' => ['required', 'date', 'after:start_at'],
+
+            ...$this->ticketTypeRules(),
         ];
     }
 }

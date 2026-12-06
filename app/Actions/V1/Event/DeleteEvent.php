@@ -17,6 +17,14 @@ class DeleteEvent
             ]);
         }
 
+        if ($event->submissions()->exists()) {
+            throw ValidationException::withMessages([
+                'event' => [
+                    'Events with submission history cannot be deleted.',
+                ],
+            ]);
+        }
+
         $event->delete();
     }
 }
