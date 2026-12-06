@@ -23,10 +23,10 @@ class UpdateCategory
 
             while (
                 Category::where('slug', $slug)
-                ->where('id', '!=', $category->id)
-                ->exists()
+                    ->where('id', '!=', $category->id)
+                    ->exists()
             ) {
-                $slug = $baseSlug . '-' . $counter++;
+                $slug = $baseSlug.'-'.$counter++;
             }
 
             $data['slug'] = $slug;
@@ -34,7 +34,7 @@ class UpdateCategory
 
         if (
             array_key_exists('is_active', $data)
-            && $data['is_active'] === false
+            && ! (bool) $data['is_active']
             && $category->events()->exists()
         ) {
             throw ValidationException::withMessages([

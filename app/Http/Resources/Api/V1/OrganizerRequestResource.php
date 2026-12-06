@@ -19,6 +19,18 @@ class OrganizerRequestResource extends JsonResource
             'cancelled_at' => $this->cancelled_at?->toISOString(),
             'reviewed_at' => $this->reviewed_at?->toISOString(),
             'created_at' => $this->created_at?->toISOString(),
+            'user' => $this->whenLoaded('user', fn (): array => [
+                'id' => $this->user->id,
+                'name' => $this->user->name,
+                'email' => $this->user->email,
+                'role' => $this->user->role->value,
+            ]),
+            'reviewer' => $this->whenLoaded('reviewer', fn (): ?array => $this->reviewer
+                ? [
+                    'id' => $this->reviewer->id,
+                    'name' => $this->reviewer->name,
+                ]
+                : null),
         ];
     }
 }

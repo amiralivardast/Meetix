@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\V1\Organizer\CancelOrganizerRequest;
 use App\Actions\V1\Organizer\CreateOrganizerRequest;
 use App\Actions\V1\Organizer\ReviewOrganizerRequest;
 use App\Enums\OrganizerRequestStatus;
@@ -13,7 +14,6 @@ use App\Http\Resources\Api\V1\OrganizerRequestResource;
 use App\Models\OrganizerRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Actions\V1\Organizer\CancelOrganizerRequest;
 
 class OrganizerRequestController extends Controller
 {
@@ -28,13 +28,13 @@ class OrganizerRequestController extends Controller
 
         if ($user->role === UserRole::ADMIN) {
             // Pending requests first, then other statuses.
-            $query->orderByRaw("
+            $query->orderByRaw('
             CASE
                 WHEN status = ? THEN 0
                 WHEN status = ? THEN 2
                 ELSE 1
             END
-        ", [
+        ', [
                 OrganizerRequestStatus::PENDING->value,
                 OrganizerRequestStatus::CANCELLED->value,
             ]);
@@ -65,7 +65,7 @@ class OrganizerRequestController extends Controller
         $organizerRequest = $action->handle(
             $request->user(),
             $request->validated()
-        );
+        )->load(['user', 'reviewer']);
 
         return response()->json([
             'message' => 'Organizer request submitted successfully.',
@@ -96,7 +96,7 @@ class OrganizerRequestController extends Controller
             ->first();
 
         abort_if(
-            !$organizerRequest,
+            ! $organizerRequest,
             403,
             'You do not have permission to access this organizer request.'
         );
@@ -126,7 +126,7 @@ class OrganizerRequestController extends Controller
             $organizerRequest,
             $request->user(),
             OrganizerRequestStatus::APPROVED
-        );
+        )->load(['user', 'reviewer']);
 
         return response()->json([
             'message' => 'Organizer request approved successfully.',
@@ -139,13 +139,6 @@ class OrganizerRequestController extends Controller
         RejectRequest $request,
         ReviewOrganizerRequest $action
     ): JsonResponse {
-        // Check role before searching for the request.
-        abort_unless(
-            $request->user()->role === UserRole::ADMIN,
-            403,
-            'You do not have permission to reject organizer requests.'
-        );
-
         $organizerRequest = OrganizerRequest::findOrFail($organizerRequest);
 
         $this->authorize('review', $organizerRequest);
@@ -155,7 +148,7 @@ class OrganizerRequestController extends Controller
             $request->user(),
             OrganizerRequestStatus::REJECTED,
             $request->validated('rejection_reason')
-        );
+        )->load(['user', 'reviewer']);
 
         return response()->json([
             'message' => 'Organizer request rejected successfully.',
@@ -183,14 +176,15 @@ class OrganizerRequestController extends Controller
             ->find($organizerRequest);
 
         abort_if(
-            !$organizerRequest,
+            ! $organizerRequest,
             403,
             'You do not have permission to cancel this organizer request.'
         );
 
         $this->authorize('delete', $organizerRequest);
 
-        $result = $action->handle($organizerRequest);
+        $result = $action->handle($organizerRequest)
+            ->load(['user', 'reviewer']);
 
         return response()->json([
             'message' => 'Organizer request cancelled successfully.',

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Actions\V1\Auth\LoginUser;
 use App\Actions\V1\Auth\LogoutUser;
 use App\Actions\V1\Auth\RegisterUser;
+use App\Enums\UserStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Auth\LoginRequest;
 use App\Http\Requests\Api\V1\Auth\RegisterRequest;
@@ -57,6 +58,14 @@ class AuthController extends Controller
 
     public function me(Request $request): UserResource
     {
-        return new UserResource($request->user());
+        $user = $request->user();
+
+        abort_unless(
+            $user->status === UserStatus::ACTIVE,
+            403,
+            'You do not have permission to access this resource.'
+        );
+
+        return new UserResource($user);
     }
 }

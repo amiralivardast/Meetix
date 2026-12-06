@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\OrganizerRequestStatus;
 use App\Enums\UserRole;
 use App\Models\OrganizerRequest;
 use App\Models\User;
@@ -33,7 +32,6 @@ class OrganizerRequestPolicy
     public function delete(User $user, OrganizerRequest $organizerRequest): bool
     {
         return $user->role === UserRole::CUSTOMER
-            && $organizerRequest->user_id === $user->id
-            && $organizerRequest->status === OrganizerRequestStatus::PENDING;
+            && $organizerRequest->user_id === $user->id;
     }
 }

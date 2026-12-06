@@ -3,13 +3,20 @@
 namespace App\Http\Requests\Api\V1\Category;
 
 use App\Models\Category;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreCategoryRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('create', Category::class) ?? false;
+        if (! $this->user()?->can('create', Category::class)) {
+            throw new AuthorizationException(
+                'Only administrators can create categories.'
+            );
+        }
+
+        return true;
     }
 
     public function rules(): array
