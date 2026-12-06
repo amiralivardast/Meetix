@@ -28,6 +28,13 @@ storage/*.key
 # Authentication
 /auth.json
 
+# Local Laravel Boost setup
+/.agents/
+/.claude/
+/.mcp.json
+/boost.json
+/opencode.json
+
 # IDEs and editors
 /.codex
 /.cursor/
