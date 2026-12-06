@@ -64,7 +64,8 @@ class OrganizerRequestController extends Controller
         // Admin can access all organizer requests.
         if ($user->can('viewAll', OrganizerRequest::class)) {
             $organizerRequest = OrganizerRequest::with(['user', 'reviewer'])
-                ->findOrFail($organizerRequest);
+                ->where('ulid', $organizerRequest)
+                ->firstOrFail();
 
             $this->authorize('view', $organizerRequest);
 
@@ -74,7 +75,7 @@ class OrganizerRequestController extends Controller
         }
 
         // Customer can only access their own organizer request.
-        $organizerRequest = OrganizerRequest::where('id', $organizerRequest)
+        $organizerRequest = OrganizerRequest::where('ulid', $organizerRequest)
             ->where('user_id', $user->id)
             ->with(['user', 'reviewer'])
             ->first();
@@ -100,7 +101,8 @@ class OrganizerRequestController extends Controller
         // Check role before searching for the request.
         $this->authorize('approveAny', OrganizerRequest::class);
 
-        $organizerRequest = OrganizerRequest::findOrFail($organizerRequest);
+        $organizerRequest = OrganizerRequest::where('ulid', $organizerRequest)
+            ->firstOrFail();
 
         $this->authorize('review', $organizerRequest);
 
@@ -121,7 +123,8 @@ class OrganizerRequestController extends Controller
         RejectRequest $request,
         ReviewOrganizerRequest $action
     ): JsonResponse {
-        $organizerRequest = OrganizerRequest::findOrFail($organizerRequest);
+        $organizerRequest = OrganizerRequest::where('ulid', $organizerRequest)
+            ->firstOrFail();
 
         $this->authorize('review', $organizerRequest);
 
@@ -151,7 +154,8 @@ class OrganizerRequestController extends Controller
         // Find only the request owned by the authenticated customer.
         $organizerRequest = OrganizerRequest::query()
             ->where('user_id', $user->id)
-            ->find($organizerRequest);
+            ->where('ulid', $organizerRequest)
+            ->first();
 
         abort_if(
             ! $organizerRequest,

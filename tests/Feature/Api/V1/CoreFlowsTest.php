@@ -30,6 +30,7 @@ class CoreFlowsTest extends TestCase
 
         $eventId = $response->json('data.id');
         $submissionId = $response->json('submission.id');
+        $submissionUlid = EventSubmission::findOrFail($submissionId)->ulid;
         $this->assertDatabaseHas('events', [
             'id' => $eventId,
             'status' => EventStatus::PENDING->value,
@@ -40,7 +41,7 @@ class CoreFlowsTest extends TestCase
         ]);
 
         Sanctum::actingAs($admin);
-        $this->patchJson("/api/v1/admin/event-submissions/{$submissionId}/approve")
+        $this->patchJson("/api/v1/admin/event-submissions/{$submissionUlid}/approve")
             ->assertOk()
             ->assertJsonPath('data.attributes.status', 'approved');
 
@@ -94,7 +95,7 @@ class CoreFlowsTest extends TestCase
         ]);
 
         Sanctum::actingAs($organizer);
-        $response = $this->patchJson("/api/v1/events/{$event->id}", [
+        $response = $this->patchJson("/api/v1/events/{$event->slug}", [
             'title' => 'Updated Event',
             'ticket_types' => [[
                 'id' => $ticketType->id,
@@ -110,7 +111,7 @@ class CoreFlowsTest extends TestCase
         $this->assertSame('Original Event', $event->fresh()->title);
 
         Sanctum::actingAs($admin);
-        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/approve")
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
             ->assertOk();
 
         $this->assertSame('Updated Event', $event->fresh()->title);

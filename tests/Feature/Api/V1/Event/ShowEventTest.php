@@ -14,12 +14,20 @@ class ShowEventTest extends EventTestCase
         $ticket = $this->makeTicketType($event);
         $this->makeTicketType($event, ['name' => 'Hidden', 'is_active' => false]);
 
-        $this->getJson("/api/v1/events/{$event->id}")
+        $this->getJson("/api/v1/events/{$event->slug}")
             ->assertOk()
             ->assertJsonPath('data.id', $event->id)
             ->assertJsonPath('data.attributes.status', 'published')
             ->assertJsonPath('data.relationships.ticket_types.0.id', $ticket->id)
             ->assertJsonCount(1, 'data.relationships.ticket_types');
+    }
+
+    public function test_event_id_is_not_accepted_as_a_route_identifier(): void
+    {
+        $event = $this->makeEvent();
+        $this->makeTicketType($event);
+
+        $this->getJson("/api/v1/events/{$event->id}")->assertNotFound();
     }
 
     public static function publicRoles(): array
@@ -38,7 +46,7 @@ class ShowEventTest extends EventTestCase
         $this->makeTicketType($event);
         $this->actingAs($this->makeUser($role));
 
-        $this->getJson("/api/v1/events/{$event->id}")->assertOk()->assertJsonPath('data.id', $event->id);
+        $this->getJson("/api/v1/events/{$event->slug}")->assertOk()->assertJsonPath('data.id', $event->id);
     }
 
     public function test_event_without_active_ticket_types_is_hidden_from_public_but_visible_to_managers(): void
@@ -47,13 +55,13 @@ class ShowEventTest extends EventTestCase
         $event = $this->makeEvent(owner: $owner);
         $this->makeTicketType($event, ['is_active' => false]);
 
-        $this->getJson("/api/v1/events/{$event->id}")
+        $this->getJson("/api/v1/events/{$event->slug}")
             ->assertNotFound()
             ->assertJsonPath('message', 'Event not found.');
 
         foreach ([$owner, $this->makeUser(UserRole::ADMIN)] as $manager) {
             $this->actingAs($manager);
-            $this->getJson("/api/v1/events/{$event->id}")
+            $this->getJson("/api/v1/events/{$event->slug}")
                 ->assertOk()
                 ->assertJsonCount(1, 'data.relationships.ticket_types');
         }
@@ -65,10 +73,10 @@ class ShowEventTest extends EventTestCase
         $event = $this->makeEvent(owner: $owner, status: EventStatus::PENDING);
         $this->makeTicketType($event);
 
-        $existingResponse = $this->getJson("/api/v1/events/{$event->id}")
+        $existingResponse = $this->getJson("/api/v1/events/{$event->slug}")
             ->assertNotFound()
             ->assertJsonPath('message', 'Event not found.');
-        $missingResponse = $this->getJson('/api/v1/events/999999')
+        $missingResponse = $this->getJson('/api/v1/events/missing-event')
             ->assertNotFound()
             ->assertJsonPath('message', 'Event not found.');
 
@@ -80,11 +88,11 @@ class ShowEventTest extends EventTestCase
         $owner = $this->makeUser(UserRole::ORGANIZER);
         $pending = $this->makeEvent(owner: $owner, status: EventStatus::PENDING);
         $this->actingAs($owner);
-        $this->getJson("/api/v1/events/{$pending->id}")->assertOk();
+        $this->getJson("/api/v1/events/{$pending->slug}")->assertOk();
 
         $rejected = $this->makeEvent(status: EventStatus::REJECTED);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
-        $this->getJson("/api/v1/events/{$rejected->id}")->assertOk();
+        $this->getJson("/api/v1/events/{$rejected->slug}")->assertOk();
     }
 
     public function test_owner_does_not_get_proposed_ticket_types_from_submission_as_live_event_data(): void
@@ -97,7 +105,7 @@ class ShowEventTest extends EventTestCase
         ]);
         $this->actingAs($owner);
 
-        $this->getJson("/api/v1/events/{$event->id}")
+        $this->getJson("/api/v1/events/{$event->slug}")
             ->assertOk()
             ->assertJsonCount(0, 'data.relationships.ticket_types');
 
@@ -120,7 +128,7 @@ class ShowEventTest extends EventTestCase
             $event = $this->makeEvent(status: $status);
             $this->actingAs($user);
 
-            $this->getJson("/api/v1/events/{$event->id}")->assertNotFound();
+            $this->getJson("/api/v1/events/{$event->slug}")->assertNotFound();
         }
     }
 }

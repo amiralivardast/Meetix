@@ -12,7 +12,7 @@ class DeleteTicketTypeTest extends TicketTypeTestCase
         $ticketType = $this->makeTicketType($this->makeEvent());
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->deleteJson("/api/v1/ticket-types/{$ticketType->id}")
+        $this->deleteJson("/api/v1/ticket-types/{$ticketType->ulid}")
             ->assertOk()
             ->assertJsonPath('message', 'Ticket type deleted successfully.');
 
@@ -23,7 +23,7 @@ class DeleteTicketTypeTest extends TicketTypeTestCase
     {
         $ticketType = $this->makeTicketType($this->makeEvent());
 
-        $this->deleteJson("/api/v1/ticket-types/{$ticketType->id}")->assertUnauthorized();
+        $this->deleteJson("/api/v1/ticket-types/{$ticketType->ulid}")->assertUnauthorized();
         $this->assertDatabaseHas('ticket_types', ['id' => $ticketType->id]);
     }
 
@@ -43,7 +43,7 @@ class DeleteTicketTypeTest extends TicketTypeTestCase
         $user = $role === UserRole::ORGANIZER ? $owner : $this->makeUser($role);
         $this->actingAs($user);
 
-        $this->deleteJson("/api/v1/ticket-types/{$ticketType->id}")
+        $this->deleteJson("/api/v1/ticket-types/{$ticketType->ulid}")
             ->assertForbidden()
             ->assertJsonPath('message', 'This action is unauthorized.');
 
@@ -56,7 +56,7 @@ class DeleteTicketTypeTest extends TicketTypeTestCase
         $bookingItem = $this->makeBookingItem($ticketType);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->deleteJson("/api/v1/ticket-types/{$ticketType->id}")
+        $this->deleteJson("/api/v1/ticket-types/{$ticketType->ulid}")
             ->assertUnprocessable()
             ->assertJsonPath('errors.ticket_type.0', 'Cannot delete a ticket type that has bookings.');
 
@@ -68,6 +68,6 @@ class DeleteTicketTypeTest extends TicketTypeTestCase
     {
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->deleteJson('/api/v1/ticket-types/999999')->assertNotFound();
+        $this->deleteJson('/api/v1/ticket-types/01arz3ndektsv4rrffq69g5fav')->assertNotFound();
     }
 }

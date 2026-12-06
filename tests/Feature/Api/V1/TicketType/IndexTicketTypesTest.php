@@ -14,7 +14,7 @@ class IndexTicketTypesTest extends TicketTypeTestCase
         $active = $this->makeTicketType($event);
         $this->makeTicketType($event, ['name' => 'Hidden', 'is_active' => false]);
 
-        $response = $this->getJson("/api/v1/events/{$event->id}/ticket-types")
+        $response = $this->getJson("/api/v1/events/{$event->slug}/ticket-types")
             ->assertOk()
             ->assertJsonPath('meta.total', 1);
 
@@ -38,7 +38,7 @@ class IndexTicketTypesTest extends TicketTypeTestCase
         $this->makeTicketType($event, ['name' => 'Hidden', 'is_active' => false]);
         $this->actingAs($this->makeUser($role));
 
-        $response = $this->getJson("/api/v1/events/{$event->id}/ticket-types")
+        $response = $this->getJson("/api/v1/events/{$event->slug}/ticket-types")
             ->assertOk()
             ->assertJsonPath('meta.total', 1);
 
@@ -54,7 +54,7 @@ class IndexTicketTypesTest extends TicketTypeTestCase
 
         foreach ([$owner, $this->makeUser(UserRole::ADMIN)] as $user) {
             $this->actingAs($user);
-            $this->getJson("/api/v1/events/{$event->id}/ticket-types")
+            $this->getJson("/api/v1/events/{$event->slug}/ticket-types")
                 ->assertOk()
                 ->assertJsonPath('meta.total', 2)
                 ->assertJsonCount(2, 'data');
@@ -69,7 +69,7 @@ class IndexTicketTypesTest extends TicketTypeTestCase
         $this->makeTicketType($event, ['name' => 'Inactive', 'is_active' => false]);
         $this->actingAs($owner);
 
-        $response = $this->getJson("/api/v1/events/{$event->id}/ticket-types")
+        $response = $this->getJson("/api/v1/events/{$event->slug}/ticket-types")
             ->assertOk()
             ->assertJsonPath('meta.total', 2);
 
@@ -82,13 +82,13 @@ class IndexTicketTypesTest extends TicketTypeTestCase
         $event = $this->makeEvent(status: EventStatus::PENDING);
         $this->makeTicketType($event);
 
-        $this->getJson("/api/v1/events/{$event->id}/ticket-types")
+        $this->getJson("/api/v1/events/{$event->slug}/ticket-types")
             ->assertNotFound()
             ->assertJsonPath('message', 'Event not found.');
 
         foreach ([UserRole::CUSTOMER, UserRole::ORGANIZER] as $role) {
             $this->actingAs($this->makeUser($role));
-            $this->getJson("/api/v1/events/{$event->id}/ticket-types")
+            $this->getJson("/api/v1/events/{$event->slug}/ticket-types")
                 ->assertNotFound()
                 ->assertJsonPath('message', 'Event not found.');
         }
@@ -96,7 +96,7 @@ class IndexTicketTypesTest extends TicketTypeTestCase
 
     public function test_missing_event_returns_not_found(): void
     {
-        $this->getJson('/api/v1/events/999999/ticket-types')
+        $this->getJson('/api/v1/events/missing-event/ticket-types')
             ->assertNotFound()
             ->assertJsonPath('message', 'Event not found.');
     }
@@ -108,7 +108,7 @@ class IndexTicketTypesTest extends TicketTypeTestCase
             $this->makeTicketType($event, ['name' => "Type {$number}"]);
         }
 
-        $this->getJson("/api/v1/events/{$event->id}/ticket-types")
+        $this->getJson("/api/v1/events/{$event->slug}/ticket-types")
             ->assertOk()
             ->assertJsonCount(15, 'data')
             ->assertJsonPath('meta.total', 16)

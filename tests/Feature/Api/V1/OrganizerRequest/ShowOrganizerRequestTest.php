@@ -10,7 +10,7 @@ class ShowOrganizerRequestTest extends OrganizerRequestTestCase
 {
     public function test_show_requires_authentication(): void
     {
-        $this->getJson('/api/v1/organizer-requests/1')->assertUnauthorized();
+        $this->getJson('/api/v1/organizer-requests/01arz3ndektsv4rrffq69g5fav')->assertUnauthorized();
     }
 
     public function test_customer_can_view_their_own_request(): void
@@ -19,9 +19,10 @@ class ShowOrganizerRequestTest extends OrganizerRequestTestCase
         $request = $this->makeOrganizerRequest($customer);
         $this->actingAs($customer);
 
-        $this->getJson("/api/v1/organizer-requests/{$request->id}")
+        $this->getJson("/api/v1/organizer-requests/{$request->ulid}")
             ->assertOk()
             ->assertJsonPath('data.id', $request->id)
+            ->assertJsonPath('data.ulid', $request->ulid)
             ->assertJsonPath('data.user_id', $customer->id)
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.user.id', $customer->id)
@@ -38,7 +39,7 @@ class ShowOrganizerRequestTest extends OrganizerRequestTestCase
         $request->save();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $response = $this->getJson("/api/v1/organizer-requests/{$request->id}")
+        $response = $this->getJson("/api/v1/organizer-requests/{$request->ulid}")
             ->assertOk()
             ->assertJsonPath('data.id', $request->id)
             ->assertJsonPath('data.user_id', $owner->id)
@@ -56,13 +57,22 @@ class ShowOrganizerRequestTest extends OrganizerRequestTestCase
         );
     }
 
+    public function test_organizer_request_id_is_not_accepted_as_a_route_identifier(): void
+    {
+        $request = $this->makeOrganizerRequest($this->makeUser());
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->getJson("/api/v1/organizer-requests/{$request->id}")
+            ->assertNotFound();
+    }
+
     public function test_organizer_can_view_their_own_request(): void
     {
         $organizer = $this->makeUser(UserRole::ORGANIZER);
         $request = $this->makeOrganizerRequest($organizer, OrganizerRequestStatus::APPROVED);
         $this->actingAs($organizer);
 
-        $this->getJson("/api/v1/organizer-requests/{$request->id}")
+        $this->getJson("/api/v1/organizer-requests/{$request->ulid}")
             ->assertOk()
             ->assertJsonPath('data.id', $request->id);
     }
@@ -83,13 +93,13 @@ class ShowOrganizerRequestTest extends OrganizerRequestTestCase
         $existingRequest = $this->makeOrganizerRequest($owner);
         $this->actingAs($this->makeUser($role));
 
-        $this->getJson("/api/v1/organizer-requests/{$existingRequest->id}")
+        $this->getJson("/api/v1/organizer-requests/{$existingRequest->ulid}")
             ->assertForbidden()
             ->assertJsonPath(
                 'message',
                 'You do not have permission to access this organizer request.'
             );
-        $this->getJson('/api/v1/organizer-requests/999999')
+        $this->getJson('/api/v1/organizer-requests/01arz3ndektsv4rrffq69g5fav')
             ->assertForbidden()
             ->assertJsonPath(
                 'message',
@@ -101,6 +111,6 @@ class ShowOrganizerRequestTest extends OrganizerRequestTestCase
     {
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->getJson('/api/v1/organizer-requests/999999')->assertNotFound();
+        $this->getJson('/api/v1/organizer-requests/01arz3ndektsv4rrffq69g5fav')->assertNotFound();
     }
 }

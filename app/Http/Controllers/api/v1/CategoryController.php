@@ -48,7 +48,9 @@ class CategoryController extends Controller
             $query->where('is_active', true);
         }
 
-        $category = $query->findOrFail($category);
+        $category = $query
+            ->where('slug', $category)
+            ->firstOrFail();
 
         $this->authorize('view', $category);
 
@@ -73,7 +75,7 @@ class CategoryController extends Controller
         string $category,
         UpdateCategory $action
     ) {
-        $category = Category::findOrFail($category);
+        $category = Category::where('slug', $category)->firstOrFail();
 
         $updatedCategory = $action->execute(
             $category,
@@ -90,7 +92,7 @@ class CategoryController extends Controller
         // بررسی دسترسی قبل از بررسی وجود کتگوری
         $this->authorize('deleteAny', Category::class);
 
-        $category = Category::findOrFail($category);
+        $category = Category::where('slug', $category)->firstOrFail();
 
         $this->authorize('delete', $category);
 

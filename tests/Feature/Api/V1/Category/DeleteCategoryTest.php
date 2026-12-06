@@ -11,7 +11,7 @@ class DeleteCategoryTest extends CategoryTestCase
     {
         $category = $this->makeCategory();
 
-        $this->deleteJson("/api/v1/categories/{$category->id}")->assertUnauthorized();
+        $this->deleteJson("/api/v1/categories/{$category->slug}")->assertUnauthorized();
         $this->assertModelExists($category);
     }
 
@@ -30,10 +30,10 @@ class DeleteCategoryTest extends CategoryTestCase
         $this->actingAs($this->makeUser($role));
 
         $message = 'You do not have permission to delete categories.';
-        $this->deleteJson("/api/v1/categories/{$category->id}")
+        $this->deleteJson("/api/v1/categories/{$category->slug}")
             ->assertForbidden()
             ->assertJsonPath('message', $message);
-        $this->deleteJson('/api/v1/categories/999999')
+        $this->deleteJson('/api/v1/categories/missing-category')
             ->assertForbidden()
             ->assertJsonPath('message', $message);
 
@@ -45,7 +45,7 @@ class DeleteCategoryTest extends CategoryTestCase
         $category = $this->makeCategory();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->deleteJson("/api/v1/categories/{$category->id}")
+        $this->deleteJson("/api/v1/categories/{$category->slug}")
             ->assertOk()
             ->assertJsonPath('message', 'Category deleted successfully.');
 
@@ -58,7 +58,7 @@ class DeleteCategoryTest extends CategoryTestCase
         $event = $this->makeEventFor($category);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->deleteJson("/api/v1/categories/{$category->id}")
+        $this->deleteJson("/api/v1/categories/{$category->slug}")
             ->assertUnprocessable()
             ->assertJsonPath(
                 'errors.category.0',
@@ -73,6 +73,6 @@ class DeleteCategoryTest extends CategoryTestCase
     {
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->deleteJson('/api/v1/categories/999999')->assertNotFound();
+        $this->deleteJson('/api/v1/categories/missing-category')->assertNotFound();
     }
 }

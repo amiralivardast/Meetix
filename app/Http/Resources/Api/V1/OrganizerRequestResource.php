@@ -11,6 +11,7 @@ class OrganizerRequestResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'ulid' => $this->ulid,
             'user_id' => $this->user_id,
             'message' => $this->message,
             'status' => $this->status->value,

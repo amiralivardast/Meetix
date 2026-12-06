@@ -55,7 +55,8 @@ class EventSubmissionController extends Controller
         if ($user->can('viewAny', EventSubmission::class)) {
             $submission = EventSubmission::query()
                 ->with(['event', 'submitter', 'reviewer'])
-                ->findOrFail($eventSubmission);
+                ->where('ulid', $eventSubmission)
+                ->firstOrFail();
 
             $this->authorize('view', $submission);
 
@@ -65,7 +66,7 @@ class EventSubmissionController extends Controller
         // Keep non-admin lookup scoped so foreign records remain indistinguishable from missing ones.
         $submission = EventSubmission::query()
             ->with(['event', 'submitter', 'reviewer'])
-            ->whereKey($eventSubmission)
+            ->where('ulid', $eventSubmission)
             ->where('submitted_by', $user->id)
             ->first();
 
@@ -85,7 +86,8 @@ class EventSubmissionController extends Controller
 
         $this->authorize('approveAny', EventSubmission::class);
 
-        $submission = EventSubmission::findOrFail($eventSubmission);
+        $submission = EventSubmission::where('ulid', $eventSubmission)
+            ->firstOrFail();
 
         $this->authorize('approve', $submission);
 
@@ -108,7 +110,8 @@ class EventSubmissionController extends Controller
     ): JsonResponse {
         $user = $request->user();
 
-        $submission = EventSubmission::findOrFail($eventSubmission);
+        $submission = EventSubmission::where('ulid', $eventSubmission)
+            ->firstOrFail();
 
         $this->authorize('reject', $submission);
 

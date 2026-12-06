@@ -12,7 +12,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
         $event = $this->makeEvent();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $response = $this->postJson("/api/v1/events/{$event->id}/ticket-types", $this->validPayload())
+        $response = $this->postJson("/api/v1/events/{$event->slug}/ticket-types", $this->validPayload())
             ->assertCreated()
             ->assertJsonPath('data.attributes.name', 'Premium')
             ->assertJsonPath('data.attributes.price', 2500)
@@ -34,7 +34,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
     {
         $event = $this->makeEvent();
 
-        $this->postJson("/api/v1/events/{$event->id}/ticket-types", $this->validPayload())
+        $this->postJson("/api/v1/events/{$event->slug}/ticket-types", $this->validPayload())
             ->assertUnauthorized();
 
         $this->assertDatabaseCount('ticket_types', 0);
@@ -55,7 +55,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
         $event = $this->makeEvent(owner: $user);
         $this->actingAs($user);
 
-        $this->postJson("/api/v1/events/{$event->id}/ticket-types", $this->validPayload())
+        $this->postJson("/api/v1/events/{$event->slug}/ticket-types", $this->validPayload())
             ->assertForbidden()
             ->assertJsonPath('message', 'Only administrators can create ticket types.');
 
@@ -67,7 +67,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
         $event = $this->makeEvent();
         $this->actingAs($this->makeUser(UserRole::ORGANIZER));
 
-        $this->postJson("/api/v1/events/{$event->id}/ticket-types", [])
+        $this->postJson("/api/v1/events/{$event->slug}/ticket-types", [])
             ->assertForbidden()
             ->assertJsonPath('message', 'Only administrators can create ticket types.');
     }
@@ -96,7 +96,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
         $event = $this->makeEvent();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->postJson("/api/v1/events/{$event->id}/ticket-types", array_replace($this->validPayload(), $override))
+        $this->postJson("/api/v1/events/{$event->slug}/ticket-types", array_replace($this->validPayload(), $override))
             ->assertUnprocessable()
             ->assertJsonPath("errors.{$field}.0", $message);
 
@@ -119,7 +119,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
         $event = $this->makeEvent();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->postJson("/api/v1/events/{$event->id}/ticket-types", array_replace($this->validPayload(), $override))
+        $this->postJson("/api/v1/events/{$event->slug}/ticket-types", array_replace($this->validPayload(), $override))
             ->assertUnprocessable()
             ->assertJsonPath("errors.{$field}.0", $message);
 
@@ -132,7 +132,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
         $this->makeTicketType($event, ['name' => 'Premium']);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->postJson("/api/v1/events/{$event->id}/ticket-types", $this->validPayload())
+        $this->postJson("/api/v1/events/{$event->slug}/ticket-types", $this->validPayload())
             ->assertUnprocessable()
             ->assertJsonPath('errors.name.0', 'The name has already been taken.');
 
@@ -146,7 +146,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
         $this->makeTicketType($event, ['name' => 'Premium']);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->postJson("/api/v1/events/{$otherEvent->id}/ticket-types", $this->validPayload())->assertCreated();
+        $this->postJson("/api/v1/events/{$otherEvent->slug}/ticket-types", $this->validPayload())->assertCreated();
 
         $this->assertDatabaseCount('ticket_types', 2);
     }
@@ -157,7 +157,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
         $otherEvent = $this->makeEvent();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->postJson("/api/v1/events/{$event->id}/ticket-types", [
+        $this->postJson("/api/v1/events/{$event->slug}/ticket-types", [
             ...$this->validPayload(),
             'event_id' => $otherEvent->id,
         ])->assertCreated()->assertJsonPath('data.relationships.event.id', $event->id);
@@ -167,7 +167,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
     {
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->postJson('/api/v1/events/999999/ticket-types', $this->validPayload())->assertNotFound();
+        $this->postJson('/api/v1/events/missing-event/ticket-types', $this->validPayload())->assertNotFound();
     }
 
     private function validPayload(): array

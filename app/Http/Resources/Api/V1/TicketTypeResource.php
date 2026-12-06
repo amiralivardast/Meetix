@@ -11,6 +11,7 @@ class TicketTypeResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'ulid' => $this->ulid,
 
             'attributes' => [
                 'name' => $this->name,

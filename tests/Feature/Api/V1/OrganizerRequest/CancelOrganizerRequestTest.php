@@ -10,7 +10,7 @@ class CancelOrganizerRequestTest extends OrganizerRequestTestCase
 {
     public function test_cancellation_requires_authentication(): void
     {
-        $this->deleteJson('/api/v1/organizer-requests/1')->assertUnauthorized();
+        $this->deleteJson('/api/v1/organizer-requests/01arz3ndektsv4rrffq69g5fav')->assertUnauthorized();
     }
 
     public function test_customer_can_cancel_their_pending_request_without_deleting_it(): void
@@ -19,7 +19,7 @@ class CancelOrganizerRequestTest extends OrganizerRequestTestCase
         $request = $this->makeOrganizerRequest($customer);
         $this->actingAs($customer);
 
-        $this->deleteJson("/api/v1/organizer-requests/{$request->id}")
+        $this->deleteJson("/api/v1/organizer-requests/{$request->ulid}")
             ->assertOk()
             ->assertJsonPath('message', 'Organizer request cancelled successfully.')
             ->assertJsonPath('data.id', $request->id)
@@ -52,7 +52,7 @@ class CancelOrganizerRequestTest extends OrganizerRequestTestCase
         $request = $this->makeOrganizerRequest($owner);
         $this->actingAs($this->makeUser($role));
 
-        $this->deleteJson("/api/v1/organizer-requests/{$request->id}")
+        $this->deleteJson("/api/v1/organizer-requests/{$request->ulid}")
             ->assertForbidden()
             ->assertJsonPath('message', 'Only customers can cancel organizer requests.');
 
@@ -65,10 +65,10 @@ class CancelOrganizerRequestTest extends OrganizerRequestTestCase
         $this->actingAs($this->makeUser());
 
         $message = 'You do not have permission to cancel this organizer request.';
-        $this->deleteJson("/api/v1/organizer-requests/{$request->id}")
+        $this->deleteJson("/api/v1/organizer-requests/{$request->ulid}")
             ->assertForbidden()
             ->assertJsonPath('message', $message);
-        $this->deleteJson('/api/v1/organizer-requests/999999')
+        $this->deleteJson('/api/v1/organizer-requests/01arz3ndektsv4rrffq69g5fav')
             ->assertForbidden()
             ->assertJsonPath('message', $message);
 
@@ -92,7 +92,7 @@ class CancelOrganizerRequestTest extends OrganizerRequestTestCase
         $request = $this->makeOrganizerRequest($customer, $status);
         $this->actingAs($customer);
 
-        $this->deleteJson("/api/v1/organizer-requests/{$request->id}")
+        $this->deleteJson("/api/v1/organizer-requests/{$request->ulid}")
             ->assertUnprocessable()
             ->assertJsonPath(
                 'errors.organizer_request.0',

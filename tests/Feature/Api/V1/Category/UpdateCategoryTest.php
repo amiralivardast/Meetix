@@ -16,7 +16,7 @@ class UpdateCategoryTest extends CategoryTestCase
         ]);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/categories/{$category->id}", [
+        $this->patchJson("/api/v1/categories/{$category->slug}", [
             'name' => 'New Name',
         ])
             ->assertOk()
@@ -46,7 +46,7 @@ class UpdateCategoryTest extends CategoryTestCase
         ]);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/categories/{$category->id}", [
+        $this->patchJson("/api/v1/categories/{$category->slug}", [
             'name' => 'Target Category',
         ])
             ->assertOk()
@@ -58,7 +58,7 @@ class UpdateCategoryTest extends CategoryTestCase
         $category = $this->makeCategory(['description' => 'Description']);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/categories/{$category->id}", [
+        $this->patchJson("/api/v1/categories/{$category->slug}", [
             'description' => null,
             'is_active' => false,
         ])
@@ -78,7 +78,7 @@ class UpdateCategoryTest extends CategoryTestCase
         $category = $this->makeCategory();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/categories/{$category->id}", [])
+        $this->patchJson("/api/v1/categories/{$category->slug}", [])
             ->assertOk()
             ->assertJsonPath('data.id', $category->id)
             ->assertJsonPath('data.attributes.name', $category->name);
@@ -89,11 +89,11 @@ class UpdateCategoryTest extends CategoryTestCase
         $category = $this->makeCategory();
         $payload = ['name' => 'Changed'];
 
-        $this->patchJson("/api/v1/categories/{$category->id}", $payload)->assertUnauthorized();
+        $this->patchJson("/api/v1/categories/{$category->slug}", $payload)->assertUnauthorized();
 
         foreach ([UserRole::CUSTOMER, UserRole::ORGANIZER] as $role) {
             $this->actingAs($this->makeUser($role));
-            $this->patchJson("/api/v1/categories/{$category->id}", $payload)
+            $this->patchJson("/api/v1/categories/{$category->slug}", $payload)
                 ->assertForbidden()
                 ->assertJsonPath('message', 'Only administrators can update categories.');
         }
@@ -106,7 +106,7 @@ class UpdateCategoryTest extends CategoryTestCase
         $category = $this->makeCategory();
         $this->actingAs($this->makeUser(UserRole::CUSTOMER));
 
-        $this->patchJson("/api/v1/categories/{$category->id}", [])
+        $this->patchJson("/api/v1/categories/{$category->slug}", [])
             ->assertForbidden()
             ->assertJsonPath('message', 'Only administrators can update categories.');
     }
@@ -129,7 +129,7 @@ class UpdateCategoryTest extends CategoryTestCase
         $category = $this->makeCategory();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/categories/{$category->id}", ['name' => $name])
+        $this->patchJson("/api/v1/categories/{$category->slug}", ['name' => $name])
             ->assertUnprocessable()
             ->assertJsonPath('errors.name.0', $message);
 
@@ -141,7 +141,7 @@ class UpdateCategoryTest extends CategoryTestCase
         $category = $this->makeCategory(['name' => 'Music']);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/categories/{$category->id}", ['name' => 'Music'])
+        $this->patchJson("/api/v1/categories/{$category->slug}", ['name' => 'Music'])
             ->assertOk()
             ->assertJsonPath('data.attributes.name', 'Music');
     }
@@ -152,7 +152,7 @@ class UpdateCategoryTest extends CategoryTestCase
         $this->makeCategory(['name' => 'Technology']);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/categories/{$category->id}", ['name' => 'Technology'])
+        $this->patchJson("/api/v1/categories/{$category->slug}", ['name' => 'Technology'])
             ->assertUnprocessable()
             ->assertJsonPath('errors.name.0', 'The name has already been taken.');
 
@@ -184,7 +184,7 @@ class UpdateCategoryTest extends CategoryTestCase
         $category = $this->makeCategory();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/categories/{$category->id}", $payload)
+        $this->patchJson("/api/v1/categories/{$category->slug}", $payload)
             ->assertUnprocessable()
             ->assertJsonPath("errors.{$field}.0", $message);
 
@@ -197,7 +197,7 @@ class UpdateCategoryTest extends CategoryTestCase
         $this->makeEventFor($category);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/categories/{$category->id}", ['is_active' => false])
+        $this->patchJson("/api/v1/categories/{$category->slug}", ['is_active' => false])
             ->assertUnprocessable()
             ->assertJsonPath(
                 'errors.is_active.0',
@@ -223,7 +223,7 @@ class UpdateCategoryTest extends CategoryTestCase
         $this->makeEventFor($category);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/categories/{$category->id}", ['is_active' => $value])
+        $this->patchJson("/api/v1/categories/{$category->slug}", ['is_active' => $value])
             ->assertUnprocessable()
             ->assertJsonPath(
                 'errors.is_active.0',
@@ -237,6 +237,6 @@ class UpdateCategoryTest extends CategoryTestCase
     {
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson('/api/v1/categories/999999', ['name' => 'New Name'])->assertNotFound();
+        $this->patchJson('/api/v1/categories/missing-category', ['name' => 'New Name'])->assertNotFound();
     }
 }

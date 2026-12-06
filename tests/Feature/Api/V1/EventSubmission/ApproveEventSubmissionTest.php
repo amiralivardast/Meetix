@@ -22,7 +22,7 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         $submission = $this->makeSubmission($event, $owner, EventSubmissionType::CREATE, snapshot: $snapshot);
         $this->actingAs($admin);
 
-        $response = $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/approve")
+        $response = $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
             ->assertOk()
             ->assertJsonPath('message', 'Event submission approved successfully.')
             ->assertJsonPath('data.attributes.status', 'approved')
@@ -60,7 +60,7 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         $submission = $this->makeSubmission($event, $owner, EventSubmissionType::UPDATE, snapshot: $snapshot);
         $this->actingAs($admin);
 
-        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/approve")->assertOk();
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")->assertOk();
 
         $this->assertDatabaseHas('events', ['id' => $event->id, 'title' => 'Approved update', 'status' => 'published']);
         $this->assertDatabaseHas('ticket_types', ['id' => $ticket->id, 'price' => 1900, 'is_active' => true]);
@@ -90,7 +90,7 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         );
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/approve")
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
             ->assertOk();
 
         $this->assertSame('occupied-title-1', $event->fresh()->slug);
@@ -102,10 +102,10 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         $event = $this->makeEvent(owner: $owner, status: EventStatus::PENDING);
         $submission = $this->makeSubmission($event, $owner, EventSubmissionType::CREATE);
 
-        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/approve")->assertUnauthorized();
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")->assertUnauthorized();
         foreach ([UserRole::CUSTOMER, UserRole::ORGANIZER] as $role) {
             $this->actingAs($this->makeUser($role));
-            $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/approve")
+            $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
                 ->assertForbidden()
                 ->assertJsonPath('message', 'You are not authorized to approve event submissions.');
         }
@@ -116,13 +116,13 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
     public function test_admin_cannot_approve_missing_or_already_reviewed_submission(): void
     {
         $this->actingAs($this->makeUser(UserRole::ADMIN));
-        $this->patchJson('/api/v1/admin/event-submissions/999999/approve')->assertNotFound();
+        $this->patchJson('/api/v1/admin/event-submissions/01arz3ndektsv4rrffq69g5fav/approve')->assertNotFound();
 
         $owner = $this->makeUser(UserRole::ORGANIZER);
         $event = $this->makeEvent(owner: $owner);
         $submission = $this->makeSubmission($event, $owner, status: EventSubmissionStatus::APPROVED);
 
-        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/approve")
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
             ->assertUnprocessable()
             ->assertJsonPath('errors.submission.0', 'This submission has already been reviewed.');
     }
@@ -142,7 +142,7 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         $submission = $this->makeSubmission($event, $owner, EventSubmissionType::UPDATE, snapshot: $snapshot);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/approve")
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
             ->assertUnprocessable()
             ->assertJsonPath('errors.ticket_types.0', 'Capacity cannot be lower than reserved quantity.');
 

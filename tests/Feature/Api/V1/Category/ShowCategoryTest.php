@@ -11,12 +11,19 @@ class ShowCategoryTest extends CategoryTestCase
     {
         $category = $this->makeCategory(['name' => 'Music', 'slug' => 'music']);
 
-        $this->getJson("/api/v1/categories/{$category->id}")
+        $this->getJson("/api/v1/categories/{$category->slug}")
             ->assertOk()
             ->assertJsonPath('data.id', $category->id)
             ->assertJsonPath('data.attributes.name', 'Music')
             ->assertJsonPath('data.attributes.slug', 'music')
             ->assertJsonPath('data.attributes.is_active', true);
+    }
+
+    public function test_category_id_is_not_accepted_as_a_route_identifier(): void
+    {
+        $category = $this->makeCategory();
+
+        $this->getJson("/api/v1/categories/{$category->id}")->assertNotFound();
     }
 
     public static function authenticatedRoles(): array
@@ -33,7 +40,7 @@ class ShowCategoryTest extends CategoryTestCase
         $category = $this->makeCategory();
         $this->actingAs($this->makeUser($role));
 
-        $this->getJson("/api/v1/categories/{$category->id}")
+        $this->getJson("/api/v1/categories/{$category->slug}")
             ->assertOk()
             ->assertJsonPath('data.id', $category->id);
     }
@@ -43,7 +50,7 @@ class ShowCategoryTest extends CategoryTestCase
         $category = $this->makeCategory(['is_active' => false]);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->getJson("/api/v1/categories/{$category->id}")
+        $this->getJson("/api/v1/categories/{$category->slug}")
             ->assertOk()
             ->assertJsonPath('data.id', $category->id)
             ->assertJsonPath('data.attributes.is_active', false);
@@ -66,14 +73,14 @@ class ShowCategoryTest extends CategoryTestCase
             $this->actingAs($this->makeUser($role));
         }
 
-        $this->getJson("/api/v1/categories/{$category->id}")->assertNotFound();
+        $this->getJson("/api/v1/categories/{$category->slug}")->assertNotFound();
     }
 
     public function test_missing_category_returns_not_found_for_guest_and_admin(): void
     {
-        $this->getJson('/api/v1/categories/999999')->assertNotFound();
+        $this->getJson('/api/v1/categories/missing-category')->assertNotFound();
 
         $this->actingAs($this->makeUser(UserRole::ADMIN));
-        $this->getJson('/api/v1/categories/999999')->assertNotFound();
+        $this->getJson('/api/v1/categories/missing-category')->assertNotFound();
     }
 }

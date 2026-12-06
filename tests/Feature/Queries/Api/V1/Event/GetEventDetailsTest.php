@@ -17,7 +17,7 @@ class GetEventDetailsTest extends EventTestCase
         $this->makeTicketType($event, ['name' => 'Inactive', 'is_active' => false]);
         $query = $this->app->make(GetEventDetails::class);
 
-        $result = $query->execute((string) $event->id, null);
+        $result = $query->execute($event->slug, null);
 
         $this->assertInstanceOf(Event::class, $result);
         $this->assertSame([$active->id], $result->ticketTypes->pluck('id')->all());
@@ -33,9 +33,9 @@ class GetEventDetailsTest extends EventTestCase
         $inactive = $this->makeTicketType($event, ['name' => 'Inactive', 'is_active' => false]);
         $query = $this->app->make(GetEventDetails::class);
 
-        $ownerResult = $query->execute((string) $event->id, $owner);
+        $ownerResult = $query->execute($event->slug, $owner);
         $adminResult = $query->execute(
-            (string) $event->id,
+            $event->slug,
             $this->makeUser(UserRole::ADMIN)
         );
 
@@ -60,8 +60,8 @@ class GetEventDetailsTest extends EventTestCase
         $this->makeTicketType($noActiveTypes, ['is_active' => false]);
         $query = $this->app->make(GetEventDetails::class);
 
-        $this->assertNull($query->execute('999999', null));
-        $this->assertNull($query->execute((string) $unpublished->id, null));
-        $this->assertNull($query->execute((string) $noActiveTypes->id, null));
+        $this->assertNull($query->execute('missing-event', null));
+        $this->assertNull($query->execute($unpublished->slug, null));
+        $this->assertNull($query->execute($noActiveTypes->slug, null));
     }
 }

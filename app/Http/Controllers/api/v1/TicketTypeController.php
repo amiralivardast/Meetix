@@ -22,7 +22,7 @@ class TicketTypeController extends Controller
     {
         Auth::shouldUse('sanctum');
 
-        $event = Event::find($event);
+        $event = Event::where('slug', $event)->first();
 
         abort_if(! $event, 404, 'Event not found.');
 
@@ -51,7 +51,9 @@ class TicketTypeController extends Controller
     {
         Auth::shouldUse('sanctum');
 
-        $ticketType = TicketType::with('event')->find($ticketType);
+        $ticketType = TicketType::with('event')
+            ->where('ulid', $ticketType)
+            ->first();
 
         abort_if(! $ticketType, 404, 'Ticket type not found.');
 

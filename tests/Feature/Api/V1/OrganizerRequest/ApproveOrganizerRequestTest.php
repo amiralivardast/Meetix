@@ -10,7 +10,7 @@ class ApproveOrganizerRequestTest extends OrganizerRequestTestCase
 {
     public function test_approval_requires_authentication(): void
     {
-        $this->patchJson('/api/v1/organizer-requests/1/approve')->assertUnauthorized();
+        $this->patchJson('/api/v1/organizer-requests/01arz3ndektsv4rrffq69g5fav/approve')->assertUnauthorized();
     }
 
     public static function nonAdminRoles(): array
@@ -28,7 +28,7 @@ class ApproveOrganizerRequestTest extends OrganizerRequestTestCase
         $request = $this->makeOrganizerRequest($owner);
         $this->actingAs($this->makeUser($role));
 
-        $this->patchJson("/api/v1/organizer-requests/{$request->id}/approve")
+        $this->patchJson("/api/v1/organizer-requests/{$request->ulid}/approve")
             ->assertForbidden()
             ->assertJsonPath(
                 'message',
@@ -46,7 +46,7 @@ class ApproveOrganizerRequestTest extends OrganizerRequestTestCase
         $admin = $this->makeUser(UserRole::ADMIN);
         $this->actingAs($admin);
 
-        $this->patchJson("/api/v1/organizer-requests/{$request->id}/approve")
+        $this->patchJson("/api/v1/organizer-requests/{$request->ulid}/approve")
             ->assertOk()
             ->assertJsonPath('message', 'Organizer request approved successfully.')
             ->assertJsonPath('data.id', $request->id)
@@ -70,7 +70,7 @@ class ApproveOrganizerRequestTest extends OrganizerRequestTestCase
     {
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson('/api/v1/organizer-requests/999999/approve')->assertNotFound();
+        $this->patchJson('/api/v1/organizer-requests/01arz3ndektsv4rrffq69g5fav/approve')->assertNotFound();
     }
 
     public static function previouslyReviewedStatuses(): array
@@ -90,7 +90,7 @@ class ApproveOrganizerRequestTest extends OrganizerRequestTestCase
         $request = $this->makeOrganizerRequest($owner, $status);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/organizer-requests/{$request->id}/approve")
+        $this->patchJson("/api/v1/organizer-requests/{$request->ulid}/approve")
             ->assertUnprocessable()
             ->assertJsonPath('errors.request.0', 'This request has already been reviewed.');
 

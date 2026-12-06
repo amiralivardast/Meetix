@@ -10,7 +10,7 @@ class RejectOrganizerRequestTest extends OrganizerRequestTestCase
 {
     public function test_rejection_requires_authentication(): void
     {
-        $this->patchJson('/api/v1/organizer-requests/1/reject', [
+        $this->patchJson('/api/v1/organizer-requests/01arz3ndektsv4rrffq69g5fav/reject', [
             'rejection_reason' => 'The request does not meet requirements.',
         ])->assertUnauthorized();
     }
@@ -30,7 +30,7 @@ class RejectOrganizerRequestTest extends OrganizerRequestTestCase
         $request = $this->makeOrganizerRequest($owner);
         $this->actingAs($this->makeUser($role));
 
-        $this->patchJson("/api/v1/organizer-requests/{$request->id}/reject", [
+        $this->patchJson("/api/v1/organizer-requests/{$request->ulid}/reject", [
             'rejection_reason' => 'The request does not meet requirements.',
         ])
             ->assertForbidden()
@@ -46,7 +46,7 @@ class RejectOrganizerRequestTest extends OrganizerRequestTestCase
     {
         $this->actingAs($this->makeUser(UserRole::CUSTOMER));
 
-        $this->patchJson('/api/v1/organizer-requests/1/reject', [])
+        $this->patchJson('/api/v1/organizer-requests/01arz3ndektsv4rrffq69g5fav/reject', [])
             ->assertForbidden()
             ->assertJsonPath(
                 'message',
@@ -62,7 +62,7 @@ class RejectOrganizerRequestTest extends OrganizerRequestTestCase
         $reason = 'Please provide more event planning details.';
         $this->actingAs($admin);
 
-        $this->patchJson("/api/v1/organizer-requests/{$request->id}/reject", [
+        $this->patchJson("/api/v1/organizer-requests/{$request->ulid}/reject", [
             'rejection_reason' => $reason,
         ])
             ->assertOk()
@@ -102,7 +102,7 @@ class RejectOrganizerRequestTest extends OrganizerRequestTestCase
         $request = $this->makeOrganizerRequest($owner);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/organizer-requests/{$request->id}/reject", [
+        $this->patchJson("/api/v1/organizer-requests/{$request->ulid}/reject", [
             'rejection_reason' => $reason,
         ])
             ->assertUnprocessable()
@@ -117,7 +117,7 @@ class RejectOrganizerRequestTest extends OrganizerRequestTestCase
     {
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson('/api/v1/organizer-requests/999999/reject', [
+        $this->patchJson('/api/v1/organizer-requests/01arz3ndektsv4rrffq69g5fav/reject', [
             'rejection_reason' => 'The request does not meet requirements.',
         ])->assertNotFound();
     }
@@ -139,7 +139,7 @@ class RejectOrganizerRequestTest extends OrganizerRequestTestCase
         $request = $this->makeOrganizerRequest($owner, $status);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/organizer-requests/{$request->id}/reject", [
+        $this->patchJson("/api/v1/organizer-requests/{$request->ulid}/reject", [
             'rejection_reason' => 'The request does not meet requirements.',
         ])
             ->assertUnprocessable()

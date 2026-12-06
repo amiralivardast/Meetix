@@ -4,11 +4,24 @@ namespace App\Models;
 
 use App\Enums\EventSubmissionStatus;
 use App\Enums\EventSubmissionType;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EventSubmission extends Model
 {
+    use HasUlids;
+
+    public function uniqueIds(): array
+    {
+        return ['ulid'];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'ulid';
+    }
+
     protected $fillable = [
         'event_id',
         'submitted_by',

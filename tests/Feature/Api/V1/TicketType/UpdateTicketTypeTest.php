@@ -12,7 +12,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
         $ticketType = $this->makeTicketType($this->makeEvent());
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/ticket-types/{$ticketType->id}", [
+        $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", [
             'price' => 1800,
             'description' => null,
         ])
@@ -31,7 +31,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
     {
         $ticketType = $this->makeTicketType($this->makeEvent());
 
-        $this->patchJson("/api/v1/ticket-types/{$ticketType->id}", ['price' => 2000])->assertUnauthorized();
+        $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", ['price' => 2000])->assertUnauthorized();
     }
 
     public static function nonAdminRoles(): array
@@ -49,7 +49,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
         $ticketType = $this->makeTicketType($this->makeEvent(owner: $user));
         $this->actingAs($user);
 
-        $this->patchJson("/api/v1/ticket-types/{$ticketType->id}", ['price' => 2000])
+        $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", ['price' => 2000])
             ->assertForbidden()
             ->assertJsonPath('message', 'Only administrators can update ticket types.');
 
@@ -61,7 +61,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
         $ticketType = $this->makeTicketType($this->makeEvent());
         $this->actingAs($this->makeUser(UserRole::ORGANIZER));
 
-        $this->patchJson("/api/v1/ticket-types/{$ticketType->id}", [])
+        $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", [])
             ->assertForbidden()
             ->assertJsonPath('message', 'Only administrators can update ticket types.');
     }
@@ -86,7 +86,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
         $ticketType = $this->makeTicketType($this->makeEvent());
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/ticket-types/{$ticketType->id}", $override)
+        $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", $override)
             ->assertUnprocessable()
             ->assertJsonPath("errors.{$field}.0", $message);
     }
@@ -121,7 +121,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
         $ticketType = $this->makeTicketType($this->makeEvent());
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/ticket-types/{$ticketType->id}", $payload)
+        $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", $payload)
             ->assertUnprocessable()
             ->assertJsonPath("errors.{$field}.0", $message);
     }
@@ -133,11 +133,11 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
         $this->makeTicketType($event, ['name' => 'Premium']);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/ticket-types/{$ticketType->id}", ['name' => 'Premium'])
+        $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", ['name' => 'Premium'])
             ->assertUnprocessable()
             ->assertJsonPath('errors.name.0', 'The name has already been taken.');
 
-        $this->patchJson("/api/v1/ticket-types/{$ticketType->id}", ['name' => 'General'])
+        $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", ['name' => 'General'])
             ->assertOk()
             ->assertJsonPath('data.attributes.name', 'General');
     }
@@ -150,7 +150,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
         ]);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/ticket-types/{$ticketType->id}", ['capacity' => 4])
+        $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", ['capacity' => 4])
             ->assertUnprocessable()
             ->assertJsonPath('errors.capacity.0', 'Capacity cannot be lower than reserved quantity.');
 
@@ -165,7 +165,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
         ]);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/ticket-types/{$ticketType->id}", ['capacity' => 5])
+        $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", ['capacity' => 5])
             ->assertOk()
             ->assertJsonPath('data.attributes.available_quantity', 0)
             ->assertJsonPath('data.attributes.is_sold_out', true);
@@ -178,7 +178,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
         $ticketType = $this->makeTicketType($event);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/ticket-types/{$ticketType->id}", [
+        $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", [
             'event_id' => $otherEvent->id,
             'price' => 2200,
         ])->assertOk()->assertJsonPath('data.relationships.event.id', $event->id);
@@ -188,6 +188,6 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
     {
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson('/api/v1/ticket-types/999999', ['price' => 2000])->assertNotFound();
+        $this->patchJson('/api/v1/ticket-types/01arz3ndektsv4rrffq69g5fav', ['price' => 2000])->assertNotFound();
     }
 }

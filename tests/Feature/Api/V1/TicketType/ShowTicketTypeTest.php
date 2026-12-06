@@ -16,15 +16,24 @@ class ShowTicketTypeTest extends TicketTypeTestCase
             'reserved_quantity' => 4,
         ]);
 
-        $this->getJson("/api/v1/ticket-types/{$ticketType->id}")
+        $this->getJson("/api/v1/ticket-types/{$ticketType->ulid}")
             ->assertOk()
             ->assertJsonPath('data.id', $ticketType->id)
+            ->assertJsonPath('data.ulid', $ticketType->ulid)
             ->assertJsonPath('data.attributes.name', 'General')
             ->assertJsonPath('data.attributes.capacity', 10)
             ->assertJsonPath('data.attributes.reserved_quantity', 4)
             ->assertJsonPath('data.attributes.available_quantity', 6)
             ->assertJsonPath('data.attributes.is_sold_out', false)
             ->assertJsonPath('data.relationships.event.id', $event->id);
+    }
+
+    public function test_ticket_type_id_is_not_accepted_as_a_route_identifier(): void
+    {
+        $ticketType = $this->makeTicketType($this->makeEvent());
+
+        $this->getJson("/api/v1/ticket-types/{$ticketType->id}")
+            ->assertNotFound();
     }
 
     public static function publicRoles(): array
@@ -42,7 +51,7 @@ class ShowTicketTypeTest extends TicketTypeTestCase
         $ticketType = $this->makeTicketType($event);
         $this->actingAs($this->makeUser($role));
 
-        $this->getJson("/api/v1/ticket-types/{$ticketType->id}")
+        $this->getJson("/api/v1/ticket-types/{$ticketType->ulid}")
             ->assertOk()
             ->assertJsonPath('data.id', $ticketType->id);
     }
@@ -55,7 +64,7 @@ class ShowTicketTypeTest extends TicketTypeTestCase
 
         foreach ([$owner, $this->makeUser(UserRole::ADMIN)] as $user) {
             $this->actingAs($user);
-            $this->getJson("/api/v1/ticket-types/{$ticketType->id}")
+            $this->getJson("/api/v1/ticket-types/{$ticketType->ulid}")
                 ->assertOk()
                 ->assertJsonPath('data.attributes.is_active', false);
         }
@@ -65,7 +74,7 @@ class ShowTicketTypeTest extends TicketTypeTestCase
     {
         $ticketType = $this->makeTicketType($this->makeEvent(), ['is_active' => false]);
 
-        $this->getJson("/api/v1/ticket-types/{$ticketType->id}")->assertNotFound();
+        $this->getJson("/api/v1/ticket-types/{$ticketType->ulid}")->assertNotFound();
     }
 
     public static function rolesThatCannotSeeInactiveType(): array
@@ -83,7 +92,7 @@ class ShowTicketTypeTest extends TicketTypeTestCase
         $ticketType = $this->makeTicketType($event, ['is_active' => false]);
         $this->actingAs($this->makeUser($role));
 
-        $this->getJson("/api/v1/ticket-types/{$ticketType->id}")->assertNotFound();
+        $this->getJson("/api/v1/ticket-types/{$ticketType->ulid}")->assertNotFound();
     }
 
     public function test_unpublished_event_is_visible_to_owner_but_hidden_from_unrelated_roles(): void
@@ -93,11 +102,11 @@ class ShowTicketTypeTest extends TicketTypeTestCase
         $ticketType = $this->makeTicketType($event);
 
         $this->actingAs($owner);
-        $this->getJson("/api/v1/ticket-types/{$ticketType->id}")->assertOk();
+        $this->getJson("/api/v1/ticket-types/{$ticketType->ulid}")->assertOk();
 
         foreach ([UserRole::CUSTOMER, UserRole::ORGANIZER] as $role) {
             $this->actingAs($this->makeUser($role));
-            $this->getJson("/api/v1/ticket-types/{$ticketType->id}")
+            $this->getJson("/api/v1/ticket-types/{$ticketType->ulid}")
                 ->assertNotFound()
                 ->assertJsonPath('message', 'Ticket type not found.');
         }
@@ -109,14 +118,14 @@ class ShowTicketTypeTest extends TicketTypeTestCase
         $event = $this->makeEvent(status: EventStatus::PENDING);
         $ticketType = $this->makeTicketType($event);
 
-        $this->getJson("/api/v1/ticket-types/{$ticketType->id}")
+        $this->getJson("/api/v1/ticket-types/{$ticketType->ulid}")
             ->assertNotFound()
             ->assertJsonPath('message', 'Ticket type not found.');
     }
 
     public function test_missing_ticket_type_returns_not_found(): void
     {
-        $this->getJson('/api/v1/ticket-types/999999')
+        $this->getJson('/api/v1/ticket-types/01arz3ndektsv4rrffq69g5fav')
             ->assertNotFound()
             ->assertJsonPath('message', 'Ticket type not found.');
     }

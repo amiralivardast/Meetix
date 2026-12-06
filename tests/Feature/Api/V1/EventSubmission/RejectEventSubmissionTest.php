@@ -19,7 +19,7 @@ class RejectEventSubmissionTest extends EventSubmissionTestCase
         $reason = 'Event details need more information.';
         $this->actingAs($admin);
 
-        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/reject", [
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [
             'rejection_reason' => $reason,
         ])
             ->assertOk()
@@ -57,7 +57,7 @@ class RejectEventSubmissionTest extends EventSubmissionTestCase
         $submission = $this->makeSubmission($event, $owner, EventSubmissionType::UPDATE, snapshot: $snapshot);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/reject", [
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [
             'rejection_reason' => 'The proposed price is not acceptable.',
         ])->assertOk();
 
@@ -84,7 +84,7 @@ class RejectEventSubmissionTest extends EventSubmissionTestCase
             $event = $this->makeEvent(owner: $owner, status: EventStatus::PENDING);
             $submission = $this->makeSubmission($event, $owner, EventSubmissionType::CREATE);
 
-            $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/reject", [
+            $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [
                 'rejection_reason' => $reason,
             ])
                 ->assertUnprocessable()
@@ -101,11 +101,11 @@ class RejectEventSubmissionTest extends EventSubmissionTestCase
         $event = $this->makeEvent(owner: $owner, status: EventStatus::PENDING);
         $submission = $this->makeSubmission($event, $owner, EventSubmissionType::CREATE);
 
-        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/reject", [])->assertUnauthorized();
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [])->assertUnauthorized();
 
         foreach ([UserRole::CUSTOMER, UserRole::ORGANIZER] as $role) {
             $this->actingAs($this->makeUser($role));
-            $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/reject", [])
+            $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [])
                 ->assertForbidden()
                 ->assertJsonPath('message', 'You are not authorized to reject event submissions.');
         }
@@ -116,7 +116,7 @@ class RejectEventSubmissionTest extends EventSubmissionTestCase
     public function test_admin_cannot_reject_missing_or_already_reviewed_submission(): void
     {
         $this->actingAs($this->makeUser(UserRole::ADMIN));
-        $this->patchJson('/api/v1/admin/event-submissions/999999/reject', [
+        $this->patchJson('/api/v1/admin/event-submissions/01arz3ndektsv4rrffq69g5fav/reject', [
             'rejection_reason' => 'Valid rejection reason.',
         ])->assertNotFound();
 
@@ -124,7 +124,7 @@ class RejectEventSubmissionTest extends EventSubmissionTestCase
         $event = $this->makeEvent(owner: $owner);
         $submission = $this->makeSubmission($event, $owner, status: EventSubmissionStatus::REJECTED);
 
-        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/reject", [
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [
             'rejection_reason' => 'Another rejection reason.',
         ])
             ->assertUnprocessable()
@@ -138,7 +138,7 @@ class RejectEventSubmissionTest extends EventSubmissionTestCase
         $submission = $this->makeSubmission($event, $owner, status: EventSubmissionStatus::CANCELLED);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/reject", [
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [
             'rejection_reason' => 'Cannot reject after cancellation.',
         ])
             ->assertUnprocessable()

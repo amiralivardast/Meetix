@@ -11,6 +11,7 @@ class EventSubmissionResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'ulid' => $this->ulid,
 
             'attributes' => [
                 'submitted_by' => $this->submitted_by,

@@ -95,7 +95,7 @@ class MyEventSubmissionsTest extends EventSubmissionTestCase
         $submission = $this->makeSubmission($event, $owner);
         $this->actingAs($owner);
 
-        $this->deleteJson("/api/v1/events/{$event->id}")->assertOk();
+        $this->deleteJson("/api/v1/events/{$event->slug}")->assertOk();
 
         $this->getJson('/api/v1/my-event-submissions')
             ->assertOk()

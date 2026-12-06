@@ -15,6 +15,11 @@ class Event extends Model
 {
     use HasFactory;
 
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
+
     protected $fillable = [
         'organizer_id',
         'category_id',

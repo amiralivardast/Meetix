@@ -16,7 +16,7 @@ class DeleteEventTest extends EventTestCase
         $ticket = $this->makeTicketType($event);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->deleteJson("/api/v1/events/{$event->id}")
+        $this->deleteJson("/api/v1/events/{$event->slug}")
             ->assertOk()
             ->assertJsonPath('message', 'Event cancelled successfully.');
 
@@ -33,7 +33,7 @@ class DeleteEventTest extends EventTestCase
         $event = $this->makeEvent(owner: $owner);
         $this->actingAs($owner);
 
-        $this->deleteJson("/api/v1/events/{$event->id}")->assertOk();
+        $this->deleteJson("/api/v1/events/{$event->slug}")->assertOk();
         $this->assertDatabaseHas('events', ['id' => $event->id, 'status' => EventStatus::CANCELLED->value]);
     }
 
@@ -49,7 +49,7 @@ class DeleteEventTest extends EventTestCase
         $booking->save();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->deleteJson("/api/v1/events/{$event->id}")->assertOk();
+        $this->deleteJson("/api/v1/events/{$event->slug}")->assertOk();
 
         $this->assertModelExists($event->fresh());
         $this->assertModelExists($ticket);
@@ -63,7 +63,7 @@ class DeleteEventTest extends EventTestCase
         $submission = $this->makeSubmission($event, $owner, EventSubmissionType::UPDATE);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->deleteJson("/api/v1/events/{$event->id}")->assertOk();
+        $this->deleteJson("/api/v1/events/{$event->slug}")->assertOk();
 
         $this->assertDatabaseHas('events', ['id' => $event->id, 'status' => EventStatus::CANCELLED->value]);
         $this->assertDatabaseHas('event_submissions', [
@@ -79,14 +79,14 @@ class DeleteEventTest extends EventTestCase
         $event = $this->makeEvent(owner: $owner, status: EventStatus::PENDING);
         $submission = $this->makeSubmission($event, $owner, EventSubmissionType::CREATE);
         $this->actingAs($owner);
-        $this->deleteJson("/api/v1/events/{$event->id}")->assertOk();
+        $this->deleteJson("/api/v1/events/{$event->slug}")->assertOk();
 
         $this->actingAs($this->makeUser(UserRole::ADMIN));
-        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/approve")
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
             ->assertUnprocessable()
             ->assertJsonPath('errors.submission.0', 'This submission was cancelled with its event.');
 
-        $this->patchJson("/api/v1/admin/event-submissions/{$submission->id}/reject", [
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [
             'rejection_reason' => 'Event was cancelled by its organizer.',
         ])
             ->assertUnprocessable()
@@ -101,7 +101,7 @@ class DeleteEventTest extends EventTestCase
         $event = $this->makeEvent(status: EventStatus::COMPLETED);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->deleteJson("/api/v1/events/{$event->id}")
+        $this->deleteJson("/api/v1/events/{$event->slug}")
             ->assertUnprocessable()
             ->assertJsonPath('errors.event.0', 'Completed events cannot be cancelled.');
 
@@ -112,7 +112,7 @@ class DeleteEventTest extends EventTestCase
     {
         $event = $this->makeEvent();
 
-        $this->deleteJson("/api/v1/events/{$event->id}")->assertUnauthorized();
+        $this->deleteJson("/api/v1/events/{$event->slug}")->assertUnauthorized();
         $this->assertDatabaseHas('events', ['id' => $event->id, 'status' => EventStatus::PUBLISHED->value]);
     }
 
@@ -130,7 +130,7 @@ class DeleteEventTest extends EventTestCase
         $event = $this->makeEvent();
         $this->actingAs($this->makeUser($role));
 
-        $this->deleteJson("/api/v1/events/{$event->id}")->assertForbidden();
+        $this->deleteJson("/api/v1/events/{$event->slug}")->assertForbidden();
         $this->assertDatabaseHas('events', ['id' => $event->id, 'status' => EventStatus::PUBLISHED->value]);
     }
 
@@ -138,6 +138,6 @@ class DeleteEventTest extends EventTestCase
     {
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->deleteJson('/api/v1/events/999999')->assertNotFound();
+        $this->deleteJson('/api/v1/events/missing-event')->assertNotFound();
     }
 }

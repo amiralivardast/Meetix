@@ -17,7 +17,7 @@ class ReplaceEventTest extends EventTestCase
         $payload['title'] = 'Replacement Concert';
         $payload['ticket_types'][0]['name'] = 'New Type';
 
-        $this->putJson("/api/v1/events/{$event->id}", $payload)
+        $this->putJson("/api/v1/events/{$event->slug}", $payload)
             ->assertOk()
             ->assertJsonPath('data.attributes.title', 'Replacement Concert')
             ->assertJsonPath('data.attributes.status', 'published')
@@ -43,7 +43,7 @@ class ReplaceEventTest extends EventTestCase
         ]);
         $this->actingAs($owner);
 
-        $response = $this->putJson("/api/v1/events/{$event->id}", $payload)
+        $response = $this->putJson("/api/v1/events/{$event->slug}", $payload)
             ->assertOk()
             ->assertJsonPath('message', 'Event changes submitted for review.')
             ->assertJsonPath('data.attributes.type', 'update')
@@ -62,9 +62,9 @@ class ReplaceEventTest extends EventTestCase
         $originalTitle = $event->title;
         $payload = $this->validEventPayload();
 
-        $this->putJson("/api/v1/events/{$event->id}", $payload)->assertUnauthorized();
+        $this->putJson("/api/v1/events/{$event->slug}", $payload)->assertUnauthorized();
         $this->actingAs($this->makeUser(UserRole::CUSTOMER));
-        $this->putJson("/api/v1/events/{$event->id}", $payload)->assertForbidden();
+        $this->putJson("/api/v1/events/{$event->slug}", $payload)->assertForbidden();
         $this->assertDatabaseCount('event_submissions', 0);
     }
 
@@ -74,7 +74,7 @@ class ReplaceEventTest extends EventTestCase
         $originalTitle = $event->title;
         $this->actingAs($this->makeUser(UserRole::ORGANIZER));
 
-        $this->putJson("/api/v1/events/{$event->id}", $this->validEventPayload())->assertForbidden();
+        $this->putJson("/api/v1/events/{$event->slug}", $this->validEventPayload())->assertForbidden();
         $this->assertSame($originalTitle, $event->fresh()->title);
         $this->assertDatabaseCount('event_submissions', 0);
     }
@@ -84,7 +84,7 @@ class ReplaceEventTest extends EventTestCase
         $event = $this->makeEvent();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->putJson("/api/v1/events/{$event->id}", [])
+        $this->putJson("/api/v1/events/{$event->slug}", [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
                 'category_id', 'title', 'description', 'location',
@@ -102,7 +102,7 @@ class ReplaceEventTest extends EventTestCase
         $payload['ticket_types'][0]['id'] = $foreignTicket->id;
         $this->actingAs($owner);
 
-        $this->putJson("/api/v1/events/{$event->id}", $payload)
+        $this->putJson("/api/v1/events/{$event->slug}", $payload)
             ->assertUnprocessable()
             ->assertJsonPath('errors.ticket_types.0', 'One or more ticket types do not belong to this event.');
 
@@ -123,7 +123,7 @@ class ReplaceEventTest extends EventTestCase
         ]);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->putJson("/api/v1/events/{$event->id}", $payload)
+        $this->putJson("/api/v1/events/{$event->slug}", $payload)
             ->assertUnprocessable()
             ->assertJsonPath('errors.ticket_types.0', 'Capacity cannot be lower than reserved quantity.');
 
@@ -140,7 +140,7 @@ class ReplaceEventTest extends EventTestCase
             $originalTitle = $event->title;
             $this->actingAs($admin);
 
-            $this->putJson("/api/v1/events/{$event->id}", $this->validEventPayload())
+            $this->putJson("/api/v1/events/{$event->slug}", $this->validEventPayload())
                 ->assertUnprocessable()
                 ->assertJsonPath('errors.event.0', 'This event cannot be edited in its current status.');
 
@@ -152,6 +152,6 @@ class ReplaceEventTest extends EventTestCase
     {
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->putJson('/api/v1/events/999999', $this->validEventPayload())->assertNotFound();
+        $this->putJson('/api/v1/events/missing-event', $this->validEventPayload())->assertNotFound();
     }
 }

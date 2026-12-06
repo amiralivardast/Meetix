@@ -8,9 +8,9 @@ use App\Models\User;
 
 class GetEventDetails
 {
-    public function execute(string $eventId, ?User $user): ?Event
+    public function execute(string $eventSlug, ?User $user): ?Event
     {
-        $event = Event::find($eventId);
+        $event = Event::where('slug', $eventSlug)->first();
 
         if (! $event) {
             return null;

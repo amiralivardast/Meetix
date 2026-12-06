@@ -16,7 +16,7 @@ class UpdateEventTest extends EventTestCase
         $ticket = $this->makeTicketType($event);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/events/{$event->id}", [
+        $this->patchJson("/api/v1/events/{$event->slug}", [
             'title' => 'Admin Updated Title',
             'ticket_types' => [$this->validTicketTypePayload([
                 'id' => $ticket->id,
@@ -41,7 +41,7 @@ class UpdateEventTest extends EventTestCase
         ]);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/events/{$event->id}", [
+        $this->patchJson("/api/v1/events/{$event->slug}", [
             'title' => 'Occupied Title',
         ])
             ->assertOk()
@@ -56,7 +56,7 @@ class UpdateEventTest extends EventTestCase
         $ticket = $this->makeTicketType($event);
         $this->actingAs($owner);
 
-        $response = $this->patchJson("/api/v1/events/{$event->id}", [
+        $response = $this->patchJson("/api/v1/events/{$event->slug}", [
             'title' => 'Organizer Proposed Title',
             'ticket_types' => [$this->validTicketTypePayload([
                 'id' => $ticket->id,
@@ -83,7 +83,7 @@ class UpdateEventTest extends EventTestCase
         $submission = $this->makeSubmission($event, $owner, EventSubmissionType::CREATE);
         $this->actingAs($owner);
 
-        $response = $this->patchJson("/api/v1/events/{$event->id}", ['title' => 'Edited Pending Title'])
+        $response = $this->patchJson("/api/v1/events/{$event->slug}", ['title' => 'Edited Pending Title'])
             ->assertOk()
             ->assertJsonPath('data.id', $submission->id)
             ->assertJsonPath('data.attributes.type', 'create');
@@ -100,7 +100,7 @@ class UpdateEventTest extends EventTestCase
         $this->makeSubmission($event, $owner, EventSubmissionType::CREATE, EventSubmissionStatus::REJECTED);
         $this->actingAs($owner);
 
-        $response = $this->patchJson("/api/v1/events/{$event->id}", ['title' => 'Resubmitted Title'])
+        $response = $this->patchJson("/api/v1/events/{$event->slug}", ['title' => 'Resubmitted Title'])
             ->assertOk()
             ->assertJsonPath('data.attributes.type', 'create')
             ->assertJsonPath('data.attributes.status', 'pending');
@@ -115,10 +115,10 @@ class UpdateEventTest extends EventTestCase
         $originalTitle = $event->title;
         $payload = ['title' => 'Unauthorized'];
 
-        $this->patchJson("/api/v1/events/{$event->id}", $payload)->assertUnauthorized();
+        $this->patchJson("/api/v1/events/{$event->slug}", $payload)->assertUnauthorized();
         foreach ([UserRole::CUSTOMER, UserRole::ORGANIZER] as $role) {
             $this->actingAs($this->makeUser($role));
-            $this->patchJson("/api/v1/events/{$event->id}", $payload)->assertForbidden();
+            $this->patchJson("/api/v1/events/{$event->slug}", $payload)->assertForbidden();
         }
 
         $this->assertSame($originalTitle, $event->fresh()->title);
@@ -130,7 +130,7 @@ class UpdateEventTest extends EventTestCase
         $event = $this->makeEvent();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/events/{$event->id}", [
+        $this->patchJson("/api/v1/events/{$event->slug}", [
             'start_at' => now()->addDays(12)->toISOString(),
             'end_at' => now()->addDays(11)->toISOString(),
         ])
@@ -145,11 +145,11 @@ class UpdateEventTest extends EventTestCase
         $event = $this->makeEvent();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/events/{$event->id}", ['start_at' => 'not-a-date'])
+        $this->patchJson("/api/v1/events/{$event->slug}", ['start_at' => 'not-a-date'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('start_at');
 
-        $this->patchJson("/api/v1/events/{$event->id}", ['end_at' => 'not-a-date'])
+        $this->patchJson("/api/v1/events/{$event->slug}", ['end_at' => 'not-a-date'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('end_at');
     }
@@ -162,7 +162,7 @@ class UpdateEventTest extends EventTestCase
             $event = $this->makeEvent(owner: $owner, status: $status);
             $this->actingAs($owner);
 
-            $this->patchJson("/api/v1/events/{$event->id}", ['title' => 'Not editable'])
+            $this->patchJson("/api/v1/events/{$event->slug}", ['title' => 'Not editable'])
                 ->assertUnprocessable()
                 ->assertJsonPath('errors.event.0', 'This event cannot be edited in its current status.');
 
@@ -179,7 +179,7 @@ class UpdateEventTest extends EventTestCase
             $originalTitle = $event->title;
             $this->actingAs($admin);
 
-            $this->patchJson("/api/v1/events/{$event->id}", ['title' => 'Must stay unchanged'])
+            $this->patchJson("/api/v1/events/{$event->slug}", ['title' => 'Must stay unchanged'])
                 ->assertUnprocessable()
                 ->assertJsonPath('errors.event.0', 'This event cannot be edited in its current status.');
 
@@ -192,7 +192,7 @@ class UpdateEventTest extends EventTestCase
         $event = $this->makeEvent();
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/events/{$event->id}", ['ticket_types' => []])
+        $this->patchJson("/api/v1/events/{$event->slug}", ['ticket_types' => []])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('ticket_types');
     }
@@ -203,7 +203,7 @@ class UpdateEventTest extends EventTestCase
         $ticket = $this->makeTicketType($event);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/events/{$event->id}", ['title' => 'Only Event Fields Changed'])->assertOk();
+        $this->patchJson("/api/v1/events/{$event->slug}", ['title' => 'Only Event Fields Changed'])->assertOk();
 
         $this->assertDatabaseHas('ticket_types', ['id' => $ticket->id, 'is_active' => true]);
     }
@@ -212,6 +212,6 @@ class UpdateEventTest extends EventTestCase
     {
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson('/api/v1/events/999999', ['title' => 'Missing'])->assertNotFound();
+        $this->patchJson('/api/v1/events/missing-event', ['title' => 'Missing'])->assertNotFound();
     }
 }
