@@ -3,18 +3,28 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\V1\Event\ReviewEvent;
+use App\Enums\EventSubmissionStatus;
+use App\Enums\EventSubmissionType;
 use App\Enums\UserRole;
+use App\Filters\Api\V1\EventSubmissionFilter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Event\RejectEventRequest;
 use App\Http\Resources\Api\V1\EventSubmissionResource;
 use App\Models\EventSubmission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class EventSubmissionController extends Controller
 {
     public function mySubmissions(Request $request): JsonResponse
     {
+        abort_unless(
+            in_array($request->user()->role, [UserRole::ORGANIZER, UserRole::ADMIN], true),
+            403,
+            'Only organizers and administrators can view their event submissions.'
+        );
+
         $submissions = EventSubmission::query()
             ->with(['event', 'submitter', 'reviewer'])
             ->where('submitted_by', $request->user()->id)
@@ -32,22 +42,30 @@ class EventSubmissionController extends Controller
         ]);
     }
 
-    public function adminIndex(): JsonResponse
+    public function adminIndex(Request $request, EventSubmissionFilter $filter): JsonResponse
     {
         abort_unless(
-            request()->user()->role === UserRole::ADMIN,
+            $request->user()->role === UserRole::ADMIN,
             403,
             'You are not authorized to view event submissions.'
         );
 
-        $submissions = EventSubmission::query()
-            ->with(['event', 'submitter', 'reviewer'])
-            ->orderByRaw("
+        $filters = $request->validate([
+            'status' => ['sometimes', 'string', Rule::enum(EventSubmissionStatus::class)],
+            'type' => ['sometimes', 'string', Rule::enum(EventSubmissionType::class)],
+            'search' => ['sometimes', 'string', 'max:255'],
+        ]);
+
+        $query = EventSubmission::query()
+            ->with(['event', 'submitter', 'reviewer']);
+
+        $submissions = $filter->apply($query, $filters)
+            ->orderByRaw('
                 CASE
                     WHEN status = ? THEN 0
                     ELSE 1
                 END
-            ", ['pending'])
+            ', ['pending'])
             ->latest()
             ->paginate(15);
 
@@ -76,18 +94,14 @@ class EventSubmissionController extends Controller
             return new EventSubmissionResource($submission);
         }
 
-        // Other roles can only access their own submissions.
+        // Non-admin users can only discover their own submissions.
         $submission = EventSubmission::query()
             ->with(['event', 'submitter', 'reviewer'])
-            ->find($eventSubmission);
+            ->whereKey($eventSubmission)
+            ->where('submitted_by', $user->id)
+            ->first();
 
-        abort_unless(
-            $user->role === UserRole::ORGANIZER &&
-            $submission &&
-            (int) $submission->submitted_by === (int) $user->id,
-            403,
-            'You are not authorized to view this event submission.'
-        );
+        abort_if(! $submission, 404, 'Event submission not found.');
 
         return new EventSubmissionResource($submission);
     }

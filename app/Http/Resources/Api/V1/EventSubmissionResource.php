@@ -20,6 +20,7 @@ class EventSubmissionResource extends JsonResource
                 'rejection_reason' => $this->rejection_reason,
                 'submitted_at' => $this->submitted_at?->toISOString(),
                 'reviewed_at' => $this->reviewed_at?->toISOString(),
+                'cancelled_at' => $this->cancelled_at?->toISOString(),
             ],
 
             'relationships' => [

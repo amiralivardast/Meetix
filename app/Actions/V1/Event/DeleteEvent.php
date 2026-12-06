@@ -29,7 +29,11 @@ class DeleteEvent
             EventSubmission::query()
                 ->where('event_id', $event->id)
                 ->where('status', EventSubmissionStatus::PENDING)
-                ->update(['status' => EventSubmissionStatus::CANCELLED]);
+                ->update([
+                    'status' => EventSubmissionStatus::CANCELLED,
+                    'cancelled_at' => now(),
+                    'updated_at' => now(),
+                ]);
 
             $event->update(['status' => EventStatus::CANCELLED]);
         }, 3);

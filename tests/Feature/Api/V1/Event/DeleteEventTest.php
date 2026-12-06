@@ -70,6 +70,7 @@ class DeleteEventTest extends EventTestCase
             'id' => $submission->id,
             'status' => 'cancelled',
         ]);
+        $this->assertNotNull($submission->fresh()->cancelled_at);
     }
 
     public function test_cancelled_event_cannot_be_approved_from_an_existing_pending_submission(): void

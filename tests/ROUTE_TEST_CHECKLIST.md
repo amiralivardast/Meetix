@@ -67,11 +67,16 @@
 
 ## درخواست‌های رویداد
 
-- [ ] `GET /api/v1/my-event-submissions`
-- [ ] `GET /api/v1/admin/event-submissions`
-- [ ] `GET /api/v1/event-submissions/{eventSubmission}`
-- [ ] `PATCH /api/v1/admin/event-submissions/{eventSubmission}/approve`
-- [ ] `PATCH /api/v1/admin/event-submissions/{eventSubmission}/reject`
+- [x] `GET /api/v1/my-event-submissions` — [MyEventSubmissionsTest.php](Feature/Api/V1/EventSubmission/MyEventSubmissionsTest.php)
+  - برای همه‌ی نقش‌های واردشده فقط درخواست‌های خودشان؛ اطلاعات بازبین، وضعیت‌های نهایی، زمان لغو و صفحه‌بندی؛ مشتری در جریان عادی پروژه درخواستی ندارد و فهرستش خالی است
+- [x] `GET /api/v1/admin/event-submissions` — [AdminIndexEventSubmissionsTest.php](Feature/Api/V1/EventSubmission/AdminIndexEventSubmissionsTest.php)
+  - فقط ادمین؛ فیلتر وضعیت و نوع، جست‌وجو در شناسه، عنوان جاری یا پیشنهادی، مکان، نام و ایمیل ارسال‌کننده؛ همه‌ی وضعیت‌ها با درخواست‌های در انتظار در اولویت و صفحه‌بندی
+- [x] `GET /api/v1/event-submissions/{eventSubmission}` — [ShowEventSubmissionTest.php](Feature/Api/V1/EventSubmission/ShowEventSubmissionTest.php)
+  - ادمین همه‌ی درخواست‌ها را می‌بیند؛ کاربر عادی فقط درخواست خودش را؛ درخواست ناموجود و متعلق به دیگری برای غیرادمین هر دو `404` یکسان می‌دهند
+- [x] `PATCH /api/v1/admin/event-submissions/{eventSubmission}/approve` — [ApproveEventSubmissionTest.php](Feature/Api/V1/EventSubmission/ApproveEventSubmissionTest.php)
+  - فقط ادمین و فقط درخواست در انتظار؛ اعمال snapshot ساخت یا ویرایش روی رویداد و انواع بلیت؛ ثبت بازبین و زمان؛ جلوگیری از تأیید ظرفیت کمتر از رزروشده و تأیید دوباره
+- [x] `PATCH /api/v1/admin/event-submissions/{eventSubmission}/reject` — [RejectEventSubmissionTest.php](Feature/Api/V1/EventSubmission/RejectEventSubmissionTest.php)
+  - فقط ادمین با پیام اختصاصی منع دسترسی و فقط درخواست در انتظار؛ اعتبارسنجی دلیل رد؛ رد درخواست ساخت، بی‌تغییرماندن داده‌ی زنده برای درخواست ویرایش، ثبت بازبین و دلیل و منع رد دوباره یا رد درخواست لغوشده
 
 ## دسته‌بندی‌ها
 

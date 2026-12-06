@@ -19,6 +19,7 @@ class EventSubmission extends Model
         'rejection_reason',
         'submitted_at',
         'reviewed_at',
+        'cancelled_at',
     ];
 
     protected function casts(): array
@@ -29,6 +30,7 @@ class EventSubmission extends Model
             'snapshot' => 'array',
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 
