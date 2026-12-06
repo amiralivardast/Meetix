@@ -28,6 +28,17 @@ class UpdateEvent
             $ticketTypes = $data['ticket_types'] ?? null;
             unset($data['ticket_types']);
 
+            if (in_array($event->status, [
+                EventStatus::CANCELLED,
+                EventStatus::COMPLETED,
+            ], true)) {
+                throw ValidationException::withMessages([
+                    'event' => [
+                        'This event cannot be edited in its current status.',
+                    ],
+                ]);
+            }
+
             if ($user->role === UserRole::ADMIN) {
                 $this->updateSlug($data, $event);
 
@@ -40,7 +51,7 @@ class UpdateEvent
                 return $event->refresh();
             }
 
-            if (!in_array($event->status, [
+            if (! in_array($event->status, [
                 EventStatus::PENDING,
                 EventStatus::PUBLISHED,
                 EventStatus::REJECTED,
@@ -60,7 +71,7 @@ class UpdateEvent
             // Update an existing pending CREATE submission.
             if ($event->status === EventStatus::PENDING) {
                 if (
-                    !$pendingSubmission ||
+                    ! $pendingSubmission ||
                     $pendingSubmission->type !== EventSubmissionType::CREATE
                 ) {
                     throw ValidationException::withMessages([
@@ -158,7 +169,7 @@ class UpdateEvent
                 'end_at' => $event->end_at?->toISOString(),
 
                 'ticket_types' => $event->ticketTypes->map(
-                    fn($ticketType) => [
+                    fn ($ticketType) => [
                         'id' => $ticketType->id,
                         'name' => $ticketType->name,
                         'description' => $ticketType->description,
@@ -195,7 +206,7 @@ class UpdateEvent
 
     private function normalizeTicketTypes(array $ticketTypes): array
     {
-        return array_map(fn(array $ticketType) => [
+        return array_map(fn (array $ticketType) => [
             'id' => $ticketType['id'] ?? null,
             'name' => $ticketType['name'],
             'description' => $ticketType['description'] ?? null,
@@ -240,12 +251,12 @@ class UpdateEvent
         $submittedIds = [];
 
         foreach ($ticketTypes as $ticketType) {
-            if (!empty($ticketType['id'])) {
+            if (! empty($ticketType['id'])) {
                 $model = $event->ticketTypes()
                     ->lockForUpdate()
                     ->find($ticketType['id']);
 
-                if (!$model) {
+                if (! $model) {
                     throw ValidationException::withMessages([
                         'ticket_types' => [
                             'A ticket type does not belong to this event.',
@@ -295,7 +306,7 @@ class UpdateEvent
     private function updateSlug(array &$data, Event $event): void
     {
         if (
-            !isset($data['title']) ||
+            ! isset($data['title']) ||
             $data['title'] === $event->title
         ) {
             return;
@@ -317,10 +328,10 @@ class UpdateEvent
 
         while (
             Event::where('slug', $slug)
-            ->where('id', '!=', $event->id)
-            ->exists()
+                ->where('id', '!=', $event->id)
+                ->exists()
         ) {
-            $slug = $baseSlug . '-' . $counter++;
+            $slug = $baseSlug.'-'.$counter++;
         }
 
         return $slug;

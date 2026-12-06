@@ -3,12 +3,13 @@
 namespace App\Models;
 
 use App\Enums\EventStatus;
-use Illuminate\Database\Eloquent\Model;
+use App\Enums\EventSubmissionStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Event extends Model
 {
@@ -83,5 +84,11 @@ class Event extends Model
     public function submissions(): HasMany
     {
         return $this->hasMany(EventSubmission::class);
+    }
+
+    public function pendingSubmission(): HasOne
+    {
+        return $this->hasOne(EventSubmission::class)
+            ->where('status', EventSubmissionStatus::PENDING);
     }
 }

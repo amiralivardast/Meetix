@@ -2,29 +2,36 @@
 
 namespace App\Actions\V1\Event;
 
+use App\Enums\EventStatus;
+use App\Enums\EventSubmissionStatus;
 use App\Models\Event;
+use App\Models\EventSubmission;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class DeleteEvent
 {
     public function execute(Event $event): void
     {
-        if ($event->bookings()->exists()) {
-            throw ValidationException::withMessages([
-                'event' => [
-                    'Events with booking history cannot be deleted.',
-                ],
-            ]);
-        }
+        DB::transaction(function () use ($event) {
+            $event = Event::query()
+                ->lockForUpdate()
+                ->findOrFail($event->id);
 
-        if ($event->submissions()->exists()) {
-            throw ValidationException::withMessages([
-                'event' => [
-                    'Events with submission history cannot be deleted.',
-                ],
-            ]);
-        }
+            if ($event->status === EventStatus::COMPLETED) {
+                throw ValidationException::withMessages([
+                    'event' => [
+                        'Completed events cannot be cancelled.',
+                    ],
+                ]);
+            }
 
-        $event->delete();
+            EventSubmission::query()
+                ->where('event_id', $event->id)
+                ->where('status', EventSubmissionStatus::PENDING)
+                ->update(['status' => EventSubmissionStatus::CANCELLED]);
+
+            $event->update(['status' => EventStatus::CANCELLED]);
+        }, 3);
     }
 }

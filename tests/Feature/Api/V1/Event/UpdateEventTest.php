@@ -1,0 +1,201 @@
+<?php
+
+namespace Tests\Feature\Api\V1\Event;
+
+use App\Enums\EventStatus;
+use App\Enums\EventSubmissionStatus;
+use App\Enums\EventSubmissionType;
+use App\Enums\UserRole;
+use App\Models\EventSubmission;
+
+class UpdateEventTest extends EventTestCase
+{
+    public function test_admin_can_partially_update_event_and_ticket_types(): void
+    {
+        $event = $this->makeEvent();
+        $ticket = $this->makeTicketType($event);
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->patchJson("/api/v1/events/{$event->id}", [
+            'title' => 'Admin Updated Title',
+            'ticket_types' => [$this->validTicketTypePayload([
+                'id' => $ticket->id,
+                'name' => 'General',
+                'price' => 1700,
+            ])],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.attributes.title', 'Admin Updated Title')
+            ->assertJsonPath('data.relationships.ticket_types.0.attributes.price', 1700);
+
+        $this->assertDatabaseHas('events', ['id' => $event->id, 'title' => 'Admin Updated Title']);
+        $this->assertDatabaseHas('ticket_types', ['id' => $ticket->id, 'price' => 1700]);
+    }
+
+    public function test_owner_patch_to_published_event_creates_review_submission_without_changing_live_data(): void
+    {
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $event = $this->makeEvent(owner: $owner);
+        $originalTitle = $event->title;
+        $ticket = $this->makeTicketType($event);
+        $this->actingAs($owner);
+
+        $response = $this->patchJson("/api/v1/events/{$event->id}", [
+            'title' => 'Organizer Proposed Title',
+            'ticket_types' => [$this->validTicketTypePayload([
+                'id' => $ticket->id,
+                'name' => 'General',
+                'price' => 1800,
+            ])],
+        ])
+            ->assertOk()
+            ->assertJsonPath('message', 'Event changes submitted for review.')
+            ->assertJsonPath('data.attributes.type', 'update')
+            ->assertJsonPath('data.attributes.status', 'pending');
+
+        $submission = EventSubmission::findOrFail($response->json('data.id'));
+        $this->assertSame(EventSubmissionType::UPDATE, $submission->type);
+        $this->assertSame($originalTitle, $event->fresh()->title);
+        $this->assertSame(1000, $ticket->fresh()->price);
+    }
+
+    public function test_owner_patch_to_pending_create_updates_existing_submission_snapshot(): void
+    {
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $event = $this->makeEvent(owner: $owner, status: EventStatus::PENDING);
+        $originalTitle = $event->title;
+        $submission = $this->makeSubmission($event, $owner, EventSubmissionType::CREATE);
+        $this->actingAs($owner);
+
+        $response = $this->patchJson("/api/v1/events/{$event->id}", ['title' => 'Edited Pending Title'])
+            ->assertOk()
+            ->assertJsonPath('data.id', $submission->id)
+            ->assertJsonPath('data.attributes.type', 'create');
+
+        $this->assertDatabaseCount('event_submissions', 1);
+        $this->assertSame('Edited Pending Title', EventSubmission::findOrFail($response->json('data.id'))->snapshot['title']);
+        $this->assertSame($originalTitle, $event->fresh()->title);
+    }
+
+    public function test_owner_patch_to_rejected_event_resubmits_create_snapshot(): void
+    {
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $event = $this->makeEvent(owner: $owner, status: EventStatus::REJECTED);
+        $this->makeSubmission($event, $owner, EventSubmissionType::CREATE, EventSubmissionStatus::REJECTED);
+        $this->actingAs($owner);
+
+        $response = $this->patchJson("/api/v1/events/{$event->id}", ['title' => 'Resubmitted Title'])
+            ->assertOk()
+            ->assertJsonPath('data.attributes.type', 'create')
+            ->assertJsonPath('data.attributes.status', 'pending');
+
+        $this->assertDatabaseCount('event_submissions', 2);
+        $this->assertSame('Resubmitted Title', EventSubmission::findOrFail($response->json('data.id'))->snapshot['title']);
+    }
+
+    public function test_guest_customer_and_non_owner_organizer_cannot_patch_event(): void
+    {
+        $event = $this->makeEvent();
+        $originalTitle = $event->title;
+        $payload = ['title' => 'Unauthorized'];
+
+        $this->patchJson("/api/v1/events/{$event->id}", $payload)->assertUnauthorized();
+        foreach ([UserRole::CUSTOMER, UserRole::ORGANIZER] as $role) {
+            $this->actingAs($this->makeUser($role));
+            $this->patchJson("/api/v1/events/{$event->id}", $payload)->assertForbidden();
+        }
+
+        $this->assertSame($originalTitle, $event->fresh()->title);
+        $this->assertDatabaseCount('event_submissions', 0);
+    }
+
+    public function test_patch_rejects_end_before_start_with_422(): void
+    {
+        $event = $this->makeEvent();
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->patchJson("/api/v1/events/{$event->id}", [
+            'start_at' => now()->addDays(12)->toISOString(),
+            'end_at' => now()->addDays(11)->toISOString(),
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.end_at.0', 'The end date must be after the start date.');
+
+        $this->assertSame(EventStatus::PUBLISHED, $event->fresh()->status);
+    }
+
+    public function test_patch_rejects_malformed_event_dates_without_server_error(): void
+    {
+        $event = $this->makeEvent();
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->patchJson("/api/v1/events/{$event->id}", ['start_at' => 'not-a-date'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('start_at');
+
+        $this->patchJson("/api/v1/events/{$event->id}", ['end_at' => 'not-a-date'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('end_at');
+    }
+
+    public function test_organizer_cannot_edit_cancelled_or_completed_event(): void
+    {
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+
+        foreach ([EventStatus::CANCELLED, EventStatus::COMPLETED] as $status) {
+            $event = $this->makeEvent(owner: $owner, status: $status);
+            $this->actingAs($owner);
+
+            $this->patchJson("/api/v1/events/{$event->id}", ['title' => 'Not editable'])
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.event.0', 'This event cannot be edited in its current status.');
+
+            $this->assertNotSame('Not editable', $event->fresh()->title);
+        }
+    }
+
+    public function test_admin_cannot_patch_cancelled_or_completed_event(): void
+    {
+        $admin = $this->makeUser(UserRole::ADMIN);
+
+        foreach ([EventStatus::CANCELLED, EventStatus::COMPLETED] as $status) {
+            $event = $this->makeEvent(status: $status);
+            $originalTitle = $event->title;
+            $this->actingAs($admin);
+
+            $this->patchJson("/api/v1/events/{$event->id}", ['title' => 'Must stay unchanged'])
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.event.0', 'This event cannot be edited in its current status.');
+
+            $this->assertSame($originalTitle, $event->fresh()->title);
+        }
+    }
+
+    public function test_patch_requires_at_least_one_ticket_type_when_ticket_types_are_supplied(): void
+    {
+        $event = $this->makeEvent();
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->patchJson("/api/v1/events/{$event->id}", ['ticket_types' => []])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('ticket_types');
+    }
+
+    public function test_patch_does_not_deactivate_existing_ticket_types_when_ticket_types_are_omitted(): void
+    {
+        $event = $this->makeEvent();
+        $ticket = $this->makeTicketType($event);
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->patchJson("/api/v1/events/{$event->id}", ['title' => 'Only Event Fields Changed'])->assertOk();
+
+        $this->assertDatabaseHas('ticket_types', ['id' => $ticket->id, 'is_active' => true]);
+    }
+
+    public function test_missing_event_returns_not_found(): void
+    {
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->patchJson('/api/v1/events/999999', ['title' => 'Missing'])->assertNotFound();
+    }
+}

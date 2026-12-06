@@ -48,14 +48,22 @@
 
 ## رویدادها
 
-- [ ] `GET /api/v1/events`
-- [ ] `GET /api/v1/events/{event}`
-- [ ] `POST /api/v1/events`
-- [ ] `PUT /api/v1/events/{event}`
-- [ ] `PATCH /api/v1/events/{event}`
-- [ ] `DELETE /api/v1/events/{event}`
-- [ ] `GET /api/v1/my-events`
-- [ ] `GET /api/v1/admin/events`
+- [x] `GET /api/v1/events` — [IndexEventsTest.php](Feature/Api/V1/Event/IndexEventsTest.php)
+  - عمومی برای مهمان و همه‌ی نقش‌ها؛ فقط رویداد منتشرشده با حداقل یک نوع بلیت فعال، فیلترها و صفحه‌بندی
+- [x] `GET /api/v1/events/{event}` — [ShowEventTest.php](Feature/Api/V1/Event/ShowEventTest.php)
+  - مشاهده‌ی عمومی رویداد منتشرشده و بلیت‌های فعال؛ مالک و ادمین رویدادهای غیرعمومی و بلیت‌های غیرفعال را می‌بینند؛ رویداد غیرقابل‌دسترسی و ناموجود هر دو `404`
+- [x] `POST /api/v1/events` — [StoreEventTest.php](Feature/Api/V1/Event/StoreEventTest.php)
+  - برگزارکننده رویداد و snapshot درخواست بررسی در وضعیت انتظار می‌سازد؛ ادمین رویداد را مستقیم منتشر و انواع بلیت را ذخیره می‌کند؛ مشتری و مهمان منع می‌شوند؛ اعتبارسنجی دسته‌بندی، زمان‌ها و انواع بلیت
+- [x] `PUT /api/v1/events/{event}` — [ReplaceEventTest.php](Feature/Api/V1/Event/ReplaceEventTest.php)
+  - ادمین رویداد و فهرست انواع بلیت را جایگزین می‌کند؛ برگزارکننده‌ی مالک تغییر را برای بررسی می‌فرستد؛ مالکیت نوع بلیت و ظرفیت رزروشده بررسی می‌شوند
+- [x] `PATCH /api/v1/events/{event}` — [UpdateEventTest.php](Feature/Api/V1/Event/UpdateEventTest.php)
+  - ادمین مستقیم ویرایش می‌کند؛ برگزارکننده‌ی مالک برای رویداد منتشرشده درخواست بررسی ثبت می‌کند و پیش‌نویس در انتظار را به‌روزرسانی می‌کند؛ هیچ نقشی رویداد لغوشده یا تکمیل‌شده را ویرایش نمی‌کند
+- [x] `DELETE /api/v1/events/{event}` — [DeleteEventTest.php](Feature/Api/V1/Event/DeleteEventTest.php)
+  - این روت رویداد را حذف نمی‌کند و فقط وضعیتش را `cancelled` می‌کند؛ درخواست‌های بررسیِ در انتظار نیز `cancelled` می‌شوند؛ رزروها، سابقه‌ی بررسی و انواع بلیت باقی می‌مانند؛ رویداد تکمیل‌شده لغو نمی‌شود
+- [x] `GET /api/v1/my-events` — [MyEventsTest.php](Feature/Api/V1/Event/MyEventsTest.php)
+  - برگزارکننده و ادمین فقط رویدادهای متعلق به خودشان را می‌بینند؛ فیلتر وضعیت؛ مشتری `403` و مهمان `401`
+- [x] `GET /api/v1/admin/events` — [AdminIndexEventsTest.php](Feature/Api/V1/Event/AdminIndexEventsTest.php)
+  - فقط ادمین؛ فهرست همه‌ی وضعیت‌ها، فیلتر و صفحه‌بندی؛ نمایش اطلاعات فعلی رویداد و snapshot درخواستِ در انتظار در بخش جداگانه، بدون واردکردن درخواست‌های لغوشده به‌عنوان درخواست باز
 
 ## درخواست‌های رویداد
 

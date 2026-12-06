@@ -45,6 +45,10 @@ class EventResource extends JsonResource
                         'name' => $this->organizer->name,
                     ];
                 }),
+
+                'pending_submission' => EventSubmissionResource::make(
+                    $this->whenLoaded('pendingSubmission')
+                ),
             ],
         ];
     }

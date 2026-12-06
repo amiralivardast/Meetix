@@ -9,7 +9,6 @@ use App\Models\Event;
 use App\Models\EventSubmission;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ReviewEvent
@@ -34,9 +33,21 @@ class ReviewEvent
                 ->lockForUpdate()
                 ->findOrFail($submission->event_id);
 
+            if ($submission->status === EventSubmissionStatus::CANCELLED) {
+                throw ValidationException::withMessages([
+                    'submission' => ['This submission was cancelled with its event.'],
+                ]);
+            }
+
             if ($submission->status !== EventSubmissionStatus::PENDING) {
                 throw ValidationException::withMessages([
                     'submission' => ['This submission has already been reviewed.'],
+                ]);
+            }
+
+            if ($approved && $event->status === EventStatus::CANCELLED) {
+                throw ValidationException::withMessages([
+                    'event' => ['A cancelled event cannot be approved.'],
                 ]);
             }
 
@@ -55,7 +66,10 @@ class ReviewEvent
                 $submission->status = EventSubmissionStatus::REJECTED;
                 $submission->rejection_reason = $rejectionReason;
 
-                if ($submission->type === EventSubmissionType::CREATE) {
+                if (
+                    $submission->type === EventSubmissionType::CREATE &&
+                    $event->status !== EventStatus::CANCELLED
+                ) {
                     $event->status = EventStatus::REJECTED;
                     $event->rejection_reason = $rejectionReason;
                     $event->save();
@@ -86,7 +100,7 @@ class ReviewEvent
                 ->where('id', '!=', $event->id)
                 ->exists()
         ) {
-            $slug = $baseSlug . '-' . $counter++;
+            $slug = $baseSlug.'-'.$counter++;
         }
 
         $event->category_id = $snapshot['category_id'];
@@ -106,12 +120,12 @@ class ReviewEvent
         $submittedIds = [];
 
         foreach ($ticketTypes as $ticketType) {
-            if (!empty($ticketType['id'])) {
+            if (! empty($ticketType['id'])) {
                 $model = $event->ticketTypes()
                     ->lockForUpdate()
                     ->find($ticketType['id']);
 
-                if (!$model) {
+                if (! $model) {
                     throw ValidationException::withMessages([
                         'ticket_types' => [
                             'A ticket type does not belong to this event.',

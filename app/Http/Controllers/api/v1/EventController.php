@@ -2,28 +2,25 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Models\Event;
-
 use App\Actions\V1\Event\CreateEvent;
 use App\Actions\V1\Event\DeleteEvent;
 use App\Actions\V1\Event\ReviewEvent;
 use App\Actions\V1\Event\UpdateEvent;
-
-use Illuminate\Http\Request;
+use App\Enums\EventStatus;
+use App\Enums\EventSubmissionStatus;
+use App\Enums\UserRole;
+use App\Filters\Api\V1\EventFilter;
+use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Event\RejectEventRequest;
 use App\Http\Requests\Api\V1\Event\ReplaceEventRequest;
 use App\Http\Requests\Api\V1\Event\StoreEventRequest;
 use App\Http\Requests\Api\V1\Event\UpdateEventRequest;
 use App\Http\Resources\Api\V1\EventResource;
-
-use App\Enums\UserRole;
-use App\Enums\EventStatus;
-use App\Enums\EventSubmissionStatus;
-use App\Filters\Api\V1\EventFilter;
-use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Auth;
-use App\Models\EventSubmission;
 use App\Http\Resources\Api\V1\EventSubmissionResource;
+use App\Models\Event;
+use App\Models\EventSubmission;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class EventController extends Controller
 {
@@ -81,7 +78,7 @@ class EventController extends Controller
 
         $event = Event::find($event);
 
-        abort_if(!$event, 404, 'Event not found.');
+        abort_if(! $event, 404, 'Event not found.');
 
         $user = $request->user();
 
@@ -95,7 +92,7 @@ class EventController extends Controller
 
         $ticketTypes = $event->ticketTypes();
 
-        if (!$canManage) {
+        if (! $canManage) {
 
             abort_if(
                 $event->status !== EventStatus::PUBLISHED,
@@ -180,7 +177,7 @@ class EventController extends Controller
         $action->execute($event);
 
         return response()->json([
-            'message' => 'Event deleted successfully.',
+            'message' => 'Event cancelled successfully.',
         ]);
     }
 
@@ -257,7 +254,12 @@ class EventController extends Controller
         $this->authorize('manageAny', Event::class);
 
         $query = Event::query()
-            ->with(['category', 'organizer', 'ticketTypes'])
+            ->with([
+                'category',
+                'organizer',
+                'ticketTypes',
+                'pendingSubmission.submitter',
+            ])
             ->orderByRaw("
                 CASE status
                     WHEN 'pending' THEN 1
