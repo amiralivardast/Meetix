@@ -15,6 +15,14 @@ class EventPolicy
         return true;
     }
 
+    public function favorite(User $user, Event $event): bool
+    {
+        return $event->status === EventStatus::PUBLISHED
+            && $event->ticketTypes()
+                ->where('is_active', true)
+                ->exists();
+    }
+
     // User's own events: Organizer or Admin.
     public function viewOwn(User $user): bool
     {

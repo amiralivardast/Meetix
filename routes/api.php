@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\EventController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\EventSubmissionController;
 use App\Http\Controllers\Api\V1\TicketTypeController;
+use App\Http\Controllers\Api\V1\EventFavoriteController;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
 
@@ -135,6 +136,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // My Events - Organizer and Admin
         Route::get('/my-events', [EventController::class, 'myEvents'])
             ->name('my-events.index');
+
+        // Event Favorites
+        Route::get('/my-favorites', [EventFavoriteController::class, 'index'])
+            ->name('my-favorites.index');
+
+        Route::post('/events/{event}/favorite', [EventFavoriteController::class, 'store'])
+            ->name('events.favorite.store');
+
+        Route::delete('/events/{event}/favorite', [EventFavoriteController::class, 'destroy'])
+            ->name('events.favorite.destroy');
 
         // Admin Events - Admin only
         Route::get('/admin/events', [EventController::class, 'adminIndex'])

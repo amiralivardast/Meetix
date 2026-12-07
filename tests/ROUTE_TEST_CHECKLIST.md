@@ -143,6 +143,17 @@
 - [x] `DELETE /api/v1/ticket-types/{ticketType}` — [DeleteTicketTypeTest.php](Feature/Api/V1/TicketType/DeleteTicketTypeTest.php)
   - فقط ادمین، جلوگیری از حذف بلیت دارای رزرو و پاسخ حذف موفق
 
+## علاقه‌مندی رویدادها
+
+- [ ] `GET /api/v1/my-favorites` — [ManageEventFavoritesTest.php](Feature/Api/V1/Favorite/ManageEventFavoritesTest.php)
+  - نمایش علاقه‌مندی‌های همان کاربر، صفحه‌بندی و پنهان‌ماندن رویدادهای غیرعمومی
+
+- [ ] `POST /api/v1/events/{event}/favorite` — [ManageEventFavoritesTest.php](Feature/Api/V1/Favorite/ManageEventFavoritesTest.php)
+  - احراز هویت، دسترسی نقش‌ها، فقط رویداد عمومی با نوع بلیت فعال، افزودن تکراری بدون رکورد تکراری
+
+- [ ] `DELETE /api/v1/events/{event}/favorite` — [ManageEventFavoritesTest.php](Feature/Api/V1/Favorite/ManageEventFavoritesTest.php)
+  - حذف علاقه‌مندی خود کاربر، منع حذف علاقه‌مندی دیگران و امکان حذف پس از لغو رویداد
+
 ## آزمون‌های معماری و اجزای استخراج‌شده
 
 - [x] تولید شناسه‌ی یکتای دسته‌بندی و رویداد

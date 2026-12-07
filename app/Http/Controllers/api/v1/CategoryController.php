@@ -13,6 +13,7 @@ use App\Http\Requests\Api\V1\Category\UpdateCategoryRequest;
 use App\Http\Resources\Api\V1\CategoryResource;
 use App\Models\Category;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class CategoryController extends Controller
 {
@@ -23,11 +24,12 @@ class CategoryController extends Controller
         $this->authorize('viewAny', Category::class);
 
         $query = Category::query();
+        $canViewInactive = Gate::allows('viewAnyInactive', Category::class);
 
         $query = $filter->apply(
             $query,
             $request->validated(),
-            $request->user()?->can('viewAnyInactive', Category::class) ?? false
+            $canViewInactive
         );
 
         $categories = $query
@@ -44,7 +46,7 @@ class CategoryController extends Controller
 
         $query = Category::query();
 
-        if (! Auth::user()?->can('viewAnyInactive', Category::class)) {
+        if (! Gate::allows('viewAnyInactive', Category::class)) {
             $query->where('is_active', true);
         }
 
