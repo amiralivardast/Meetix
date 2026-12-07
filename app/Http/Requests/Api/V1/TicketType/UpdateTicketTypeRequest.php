@@ -5,6 +5,7 @@ namespace App\Http\Requests\Api\V1\TicketType;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -12,14 +13,15 @@ class UpdateTicketTypeRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        if (! $this->user()?->can(
-            'update',
-            $this->route('ticketType')
-        )) {
+        $user = $this->user();
+
+        if (! $user) {
             throw new AuthorizationException(
                 'Only administrators can update ticket types.'
             );
         }
+
+        Gate::forUser($user)->authorize('update', $this->route('ticketType'));
 
         return true;
     }

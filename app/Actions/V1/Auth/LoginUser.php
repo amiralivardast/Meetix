@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 
 class LoginUser
 {
-    public function handle(array $credentials): array
+    public function execute(array $credentials): array
     {
         $user = User::where('email', $credentials['email'])->first();
 

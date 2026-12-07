@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class ReviewOrganizerRequest
 {
-    public function handle(
+    public function execute(
         OrganizerRequest $organizerRequest,
         User $admin,
         OrganizerRequestStatus $status,

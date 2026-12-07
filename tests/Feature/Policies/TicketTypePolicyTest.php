@@ -65,4 +65,38 @@ class TicketTypePolicyTest extends PolicyTestCase
             $this->assertSame($expected, $user->can('update', $ticketType));
         }
     }
+
+    public function test_admin_can_update_and_delete_ticket_types_only_for_non_final_events(): void
+    {
+        $admin = $this->makePolicyUser(UserRole::ADMIN);
+        $ticketType = new TicketType;
+        $ticketType->setRelation('event', new Event([
+            'status' => EventStatus::PUBLISHED,
+        ]));
+
+        $this->assertTrue($admin->can('update', $ticketType));
+        $this->assertTrue($admin->can('delete', $ticketType));
+
+        foreach ([EventStatus::CANCELLED, EventStatus::COMPLETED] as $status) {
+            $ticketType->setRelation('event', new Event(['status' => $status]));
+
+            $this->assertFalse($admin->can('update', $ticketType));
+            $this->assertFalse($admin->can('delete', $ticketType));
+        }
+    }
+
+    public function test_non_admin_cannot_update_or_delete_ticket_types_even_if_event_is_editable(): void
+    {
+        $ticketType = new TicketType;
+        $ticketType->setRelation('event', new Event([
+            'status' => EventStatus::PUBLISHED,
+        ]));
+
+        foreach ([UserRole::CUSTOMER, UserRole::ORGANIZER] as $role) {
+            $user = $this->makePolicyUser($role);
+
+            $this->assertFalse($user->can('update', $ticketType));
+            $this->assertFalse($user->can('delete', $ticketType));
+        }
+    }
 }

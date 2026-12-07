@@ -41,6 +41,10 @@ class StoreEventTest extends EventTestCase
 
         $submission = EventSubmission::findOrFail($submissionId);
         $this->assertSame('General', $submission->snapshot['ticket_types'][0]['name']);
+        $this->assertSame($response->json('data.attributes.slug'), $submission->snapshot['slug']);
+        $this->assertSame(null, $submission->snapshot['ticket_types'][0]['id']);
+        $this->assertSame(1000, $submission->snapshot['ticket_types'][0]['price']);
+        $this->assertSame(true, $submission->snapshot['ticket_types'][0]['is_active']);
     }
 
     public function test_admin_creates_published_event_and_persisted_ticket_types_immediately(): void
@@ -64,6 +68,35 @@ class StoreEventTest extends EventTestCase
             'name' => 'General',
             'capacity' => 20,
         ]);
+        $this->assertDatabaseCount('event_submissions', 0);
+    }
+
+    public function test_new_event_cannot_reference_an_existing_ticket_type(): void
+    {
+        $existingTicket = $this->makeTicketType($this->makeEvent());
+        $this->actingAs($this->makeUser(UserRole::ORGANIZER));
+        $payload = $this->validEventPayload();
+        $payload['ticket_types'][0]['id'] = $existingTicket->id;
+
+        $this->postJson('/api/v1/events', $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('ticket_types.0.id');
+
+        $this->assertDatabaseCount('events', 1);
+        $this->assertDatabaseCount('event_submissions', 0);
+    }
+
+    public function test_new_event_rejects_a_nonexistent_ticket_type_id(): void
+    {
+        $this->actingAs($this->makeUser(UserRole::ORGANIZER));
+        $payload = $this->validEventPayload();
+        $payload['ticket_types'][0]['id'] = 999999;
+
+        $this->postJson('/api/v1/events', $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('ticket_types.0.id');
+
+        $this->assertDatabaseCount('events', 0);
         $this->assertDatabaseCount('event_submissions', 0);
     }
 

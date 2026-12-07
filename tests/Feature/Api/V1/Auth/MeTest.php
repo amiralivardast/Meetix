@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -126,5 +127,34 @@ class MeTest extends TestCase
                 'You do not have permission to access this resource.'
             )
             ->assertJsonMissingPath('data');
+    }
+
+    public function test_suspending_a_user_revokes_their_token_on_any_protected_route(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('active-before-suspension')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/v1/organizer-requests')
+            ->assertOk();
+
+        $user->forceFill(['status' => UserStatus::SUSPENDED])->save();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/organizer-requests')
+            ->assertForbidden()
+            ->assertJsonPath(
+                'message',
+                'You do not have permission to access this resource.'
+            );
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+
+        $user->forceFill(['status' => UserStatus::ACTIVE])->save();
+        Auth::forgetGuards();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/organizer-requests')
+            ->assertUnauthorized();
     }
 }

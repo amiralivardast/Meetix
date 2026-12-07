@@ -8,7 +8,7 @@ use App\Models\User;
 
 class RegisterUser
 {
-    public function handle(array $attributes): array
+    public function execute(array $attributes): array
     {
         $user = new User();
 

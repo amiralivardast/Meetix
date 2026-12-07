@@ -9,7 +9,8 @@ class UpdateEventDirectly
 {
     public function __construct(
         private readonly SyncEventTicketTypes $syncTicketTypes,
-        private readonly GenerateUniqueEventSlug $generateSlug
+        private readonly GenerateUniqueEventSlug $generateSlug,
+        private readonly EnsureEventCategoryIsActive $ensureCategoryIsActive
     ) {}
 
     public function execute(
@@ -17,6 +18,10 @@ class UpdateEventDirectly
         array $data,
         ?array $ticketTypes
     ): Event {
+        if (isset($data['category_id'])) {
+            $this->ensureCategoryIsActive->execute((int) $data['category_id']);
+        }
+
         $this->updateSlug($data, $event);
         $event->update($data);
 

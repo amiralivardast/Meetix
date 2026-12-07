@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api\V1\TicketType;
 
+use App\Enums\EventStatus;
 use App\Enums\UserRole;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -28,6 +29,25 @@ class StoreTicketTypeTest extends TicketTypeTestCase
             'capacity' => 30,
             'reserved_quantity' => 0,
         ]);
+    }
+
+    public function test_admin_cannot_create_ticket_types_for_cancelled_or_completed_events(): void
+    {
+        $admin = $this->makeUser(UserRole::ADMIN);
+
+        foreach ([EventStatus::CANCELLED, EventStatus::COMPLETED] as $status) {
+            $event = $this->makeEvent(status: $status);
+            $this->actingAs($admin);
+
+            $this->postJson("/api/v1/events/{$event->slug}/ticket-types", $this->validPayload())
+                ->assertForbidden()
+                ->assertJsonPath(
+                    'message',
+                    'Ticket types cannot be changed for cancelled or completed events.'
+                );
+        }
+
+        $this->assertDatabaseCount('ticket_types', 0);
     }
 
     public function test_guest_cannot_create_ticket_type(): void

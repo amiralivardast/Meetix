@@ -19,6 +19,7 @@ class BuildEventSubmissionSnapshot
         ?array $previousSnapshot = null
     ): array {
         $snapshot = $previousSnapshot ?? $this->eventSnapshot($event);
+        $previousTitle = $snapshot['title'] ?? null;
         $snapshot = array_merge($snapshot, $data);
 
         if ($ticketTypes !== null) {
@@ -27,7 +28,7 @@ class BuildEventSubmissionSnapshot
 
         if (
             isset($data['title']) &&
-            $data['title'] !== $snapshot['title']
+            $data['title'] !== $previousTitle
         ) {
             $snapshot['slug'] = $this->generateSlug->execute(
                 Str::slug($data['title']),

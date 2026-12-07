@@ -10,6 +10,34 @@ use App\Models\EventSubmission;
 
 class ApproveEventSubmissionTest extends EventSubmissionTestCase
 {
+    public function test_admin_cannot_approve_a_snapshot_using_an_inactive_category(): void
+    {
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $admin = $this->makeUser(UserRole::ADMIN);
+        $event = $this->makeEvent(owner: $owner, status: EventStatus::PENDING);
+        $inactiveCategory = $this->makeCategory(['is_active' => false]);
+        $submission = $this->makeSubmission(
+            $event,
+            $owner,
+            EventSubmissionType::CREATE,
+            snapshot: $this->snapshot($event, [
+                'category_id' => $inactiveCategory->id,
+            ])
+        );
+        $this->actingAs($admin);
+
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.category_id.0', 'The selected category is not active.');
+
+        $this->assertSame($event->category_id, $event->fresh()->category_id);
+        $this->assertDatabaseHas('event_submissions', [
+            'id' => $submission->id,
+            'status' => EventSubmissionStatus::PENDING->value,
+            'reviewed_by' => null,
+        ]);
+    }
+
     public function test_admin_approval_publishes_create_snapshot_and_persists_ticket_types(): void
     {
         $owner = $this->makeUser(UserRole::ORGANIZER);
@@ -68,6 +96,43 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
             'id' => $submission->id,
             'status' => EventSubmissionStatus::APPROVED->value,
             'reviewed_by' => $admin->id,
+        ]);
+    }
+
+    public function test_admin_cannot_approve_an_update_after_its_event_is_completed(): void
+    {
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $admin = $this->makeUser(UserRole::ADMIN);
+        $event = $this->makeEvent(owner: $owner, status: EventStatus::COMPLETED);
+        $ticket = $this->makeTicketType($event);
+        $submission = $this->makeSubmission(
+            $event,
+            $owner,
+            EventSubmissionType::UPDATE,
+            snapshot: $this->snapshot($event, [
+                'title' => 'Must remain unapplied',
+                'ticket_types' => [$this->validTicketTypePayload([
+                    'id' => $ticket->id,
+                    'price' => 2500,
+                ])],
+            ])
+        );
+        $this->actingAs($admin);
+
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.event.0', 'A completed event cannot be updated.');
+
+        $this->assertDatabaseHas('events', [
+            'id' => $event->id,
+            'title' => $event->title,
+            'status' => EventStatus::COMPLETED->value,
+        ]);
+        $this->assertDatabaseHas('ticket_types', ['id' => $ticket->id, 'price' => 1000]);
+        $this->assertDatabaseHas('event_submissions', [
+            'id' => $submission->id,
+            'status' => EventSubmissionStatus::PENDING->value,
+            'reviewed_by' => null,
         ]);
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1\TicketType;
 
+use App\Enums\EventStatus;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 use App\Models\TicketType;
@@ -14,6 +15,17 @@ class StoreTicketTypeRequest extends FormRequest
         if (! $this->user()?->can('create', TicketType::class)) {
             throw new AuthorizationException(
                 'Only administrators can create ticket types.'
+            );
+        }
+
+        $event = $this->route('event');
+
+        if (in_array($event->status, [
+            EventStatus::CANCELLED,
+            EventStatus::COMPLETED,
+        ], true)) {
+            throw new AuthorizationException(
+                'Ticket types cannot be changed for cancelled or completed events.'
             );
         }
 

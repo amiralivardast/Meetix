@@ -3,6 +3,7 @@
 namespace App\Actions\V1\Category;
 
 use App\Models\Category;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class UpdateCategory
@@ -15,30 +16,36 @@ class UpdateCategory
         Category $category,
         array $data
     ): Category {
-        if (
-            isset($data['name'])
-            && $data['name'] !== $category->name
-        ) {
-            $data['slug'] = $this->generateSlug->execute(
-                $data['name'],
-                $category
-            );
-        }
+        return DB::transaction(function () use ($category, $data) {
+            $category = Category::query()
+                ->lockForUpdate()
+                ->findOrFail($category->id);
 
-        if (
-            array_key_exists('is_active', $data)
-            && ! (bool) $data['is_active']
-            && $category->events()->exists()
-        ) {
-            throw ValidationException::withMessages([
-                'is_active' => [
-                    'This category cannot be deactivated because it has associated events.',
-                ],
-            ]);
-        }
+            if (
+                isset($data['name'])
+                && $data['name'] !== $category->name
+            ) {
+                $data['slug'] = $this->generateSlug->execute(
+                    $data['name'],
+                    $category
+                );
+            }
 
-        $category->update($data);
+            if (
+                array_key_exists('is_active', $data)
+                && ! (bool) $data['is_active']
+                && $category->events()->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    'is_active' => [
+                        'This category cannot be deactivated because it has associated events.',
+                    ],
+                ]);
+            }
 
-        return $category->refresh();
+            $category->update($data);
+
+            return $category->refresh();
+        });
     }
 }

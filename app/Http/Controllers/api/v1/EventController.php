@@ -170,17 +170,17 @@ class EventController extends Controller
                 'organizer',
                 'ticketTypes',
                 'pendingSubmission.submitter',
-            ])
+            ]);
+
+        $events = $filter
+            ->apply($query, $request->validated())
             ->orderByRaw("
                 CASE status
                     WHEN 'pending' THEN 1
                     ELSE 6
                 END
             ")
-            ->orderBy('start_at', 'asc');
-
-        $events = $filter
-            ->apply($query, $request->validated())
+            ->orderBy('start_at', 'asc')
             ->latest()
             ->paginate(15)
             ->withQueryString();

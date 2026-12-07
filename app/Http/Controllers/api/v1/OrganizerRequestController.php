@@ -44,7 +44,7 @@ class OrganizerRequestController extends Controller
         StoreOrganizerRequest $request,
         CreateOrganizerRequest $action
     ): JsonResponse {
-        $organizerRequest = $action->handle(
+        $organizerRequest = $action->execute(
             $request->user(),
             $request->validated()
         )->load(['user', 'reviewer']);
@@ -106,7 +106,7 @@ class OrganizerRequestController extends Controller
 
         $this->authorize('review', $organizerRequest);
 
-        $result = $action->handle(
+        $result = $action->execute(
             $organizerRequest,
             $request->user(),
             OrganizerRequestStatus::APPROVED
@@ -128,7 +128,7 @@ class OrganizerRequestController extends Controller
 
         $this->authorize('review', $organizerRequest);
 
-        $result = $action->handle(
+        $result = $action->execute(
             $organizerRequest,
             $request->user(),
             OrganizerRequestStatus::REJECTED,
@@ -165,7 +165,7 @@ class OrganizerRequestController extends Controller
 
         $this->authorize('delete', $organizerRequest);
 
-        $result = $action->handle($organizerRequest)
+        $result = $action->execute($organizerRequest)
             ->load(['user', 'reviewer']);
 
         return response()->json([

@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\OrganizerRequestController;
 use App\Http\Controllers\Api\V1\EventController;
@@ -21,31 +22,37 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     // Public Events
     Route::get('/events', [EventController::class, 'index'])
+        ->middleware(EnsureUserIsActive::class)
         ->name('events.index');
 
     Route::get('/events/{event}', [EventController::class, 'show'])
+        ->middleware(EnsureUserIsActive::class)
         ->name('events.show');
 
     // Public Categories
     Route::get('/categories', [CategoryController::class, 'index'])
+        ->middleware(EnsureUserIsActive::class)
         ->name('categories.index');
 
     Route::get('/categories/{category}', [CategoryController::class, 'show'])
+        ->middleware(EnsureUserIsActive::class)
         ->name('categories.show');
 
     // Public Ticket Types
     Route::get(
         'events/{event}/ticket-types',
         [TicketTypeController::class, 'index']
-    )->name('events.ticket-types.index');
+    )->middleware(EnsureUserIsActive::class)
+        ->name('events.ticket-types.index');
 
     Route::get(
         'ticket-types/{ticketType}',
         [TicketTypeController::class, 'show']
-    )->name('ticket-types.show');
+    )->middleware(EnsureUserIsActive::class)
+        ->name('ticket-types.show');
 
     // Protected routes
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function () {
 
         Route::post('/logout', [AuthController::class, 'logout'])
             ->name('logout');

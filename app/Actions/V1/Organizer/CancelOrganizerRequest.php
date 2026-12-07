@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 
 class CancelOrganizerRequest
 {
-    public function handle(OrganizerRequest $organizerRequest): OrganizerRequest
+    public function execute(OrganizerRequest $organizerRequest): OrganizerRequest
     {
         return DB::transaction(function () use ($organizerRequest) {
 

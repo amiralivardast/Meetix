@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api\V1\TicketType;
 
+use App\Enums\EventStatus;
 use App\Enums\UserRole;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -17,6 +18,25 @@ class DeleteTicketTypeTest extends TicketTypeTestCase
             ->assertJsonPath('message', 'Ticket type deleted successfully.');
 
         $this->assertDatabaseMissing('ticket_types', ['id' => $ticketType->id]);
+    }
+
+    public function test_admin_cannot_delete_ticket_types_for_cancelled_or_completed_events(): void
+    {
+        $admin = $this->makeUser(UserRole::ADMIN);
+
+        foreach ([EventStatus::CANCELLED, EventStatus::COMPLETED] as $status) {
+            $ticketType = $this->makeTicketType($this->makeEvent(status: $status));
+            $this->actingAs($admin);
+
+            $this->deleteJson("/api/v1/ticket-types/{$ticketType->ulid}")
+                ->assertForbidden()
+                ->assertJsonPath(
+                    'message',
+                    'Ticket types cannot be changed for cancelled or completed events.'
+                );
+
+            $this->assertDatabaseHas('ticket_types', ['id' => $ticketType->id]);
+        }
     }
 
     public function test_guest_cannot_delete_ticket_type(): void

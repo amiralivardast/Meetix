@@ -14,12 +14,17 @@ class CreateEvent
 {
     public function __construct(
         private readonly CreateEventSubmission $createSubmission,
-        private readonly GenerateUniqueEventSlug $generateSlug
+        private readonly GenerateUniqueEventSlug $generateSlug,
+        private readonly SyncEventTicketTypes $syncTicketTypes,
+        private readonly BuildEventSubmissionSnapshot $buildSnapshot,
+        private readonly EnsureEventCategoryIsActive $ensureCategoryIsActive
     ) {}
 
     public function execute(array $data, User $user): Event|EventSubmission
     {
         return DB::transaction(function () use ($data, $user) {
+            $this->ensureCategoryIsActive->execute((int) $data['category_id']);
+
             $isAdmin = $user->role === UserRole::ADMIN;
 
             $ticketTypes = $data['ticket_types'];
@@ -39,60 +44,19 @@ class CreateEvent
             ]);
 
             if ($isAdmin) {
-                $this->syncTicketTypes($event, $ticketTypes);
+                $this->syncTicketTypes->execute($event, $ticketTypes);
 
                 return $event->refresh();
             }
 
-            $snapshot = $this->makeSnapshot($data, $slug, $ticketTypes);
+            $snapshot = $this->buildSnapshot->execute(
+                $event,
+                $data,
+                $ticketTypes
+            );
             $event = $event->refresh();
 
             return $this->createSubmission->execute($event, $user, $snapshot);
         });
-    }
-
-    private function makeSnapshot(array $data, string $slug, array $ticketTypes): array
-    {
-        return [
-            'category_id' => $data['category_id'],
-            'title' => $data['title'],
-            'slug' => $slug,
-            'description' => $data['description'],
-            'location' => $data['location'],
-            'start_at' => $data['start_at'],
-            'end_at' => $data['end_at'],
-            'ticket_types' => $this->normalizeTicketTypes($ticketTypes),
-        ];
-    }
-
-    private function normalizeTicketTypes(array $ticketTypes): array
-    {
-        return array_map(function (array $ticketType) {
-            return [
-                'id' => $ticketType['id'] ?? null,
-                'name' => $ticketType['name'],
-                'description' => $ticketType['description'] ?? null,
-                'price' => $ticketType['price'],
-                'capacity' => $ticketType['capacity'],
-                'sales_start_at' => $ticketType['sales_start_at'],
-                'sales_end_at' => $ticketType['sales_end_at'],
-                'is_active' => $ticketType['is_active'] ?? true,
-            ];
-        }, $ticketTypes);
-    }
-
-    private function syncTicketTypes(Event $event, array $ticketTypes): void
-    {
-        foreach ($ticketTypes as $ticketType) {
-            $event->ticketTypes()->create([
-                'name' => $ticketType['name'],
-                'description' => $ticketType['description'] ?? null,
-                'price' => $ticketType['price'],
-                'capacity' => $ticketType['capacity'],
-                'sales_start_at' => $ticketType['sales_start_at'],
-                'sales_end_at' => $ticketType['sales_end_at'],
-                'is_active' => $ticketType['is_active'] ?? true,
-            ]);
-        }
     }
 }

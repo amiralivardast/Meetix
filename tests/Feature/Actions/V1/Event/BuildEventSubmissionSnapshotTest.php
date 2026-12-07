@@ -22,6 +22,7 @@ class BuildEventSubmissionSnapshotTest extends EventTestCase
         );
 
         $this->assertSame('Proposed event title', $snapshot['title']);
+        $this->assertSame('proposed-event-title', $snapshot['slug']);
         $this->assertSame($existingTicket->id, $snapshot['ticket_types'][0]['id']);
         $this->assertSame('Balcony', $snapshot['ticket_types'][0]['name']);
         $this->assertSame(true, $snapshot['ticket_types'][0]['is_active']);
@@ -79,5 +80,38 @@ class BuildEventSubmissionSnapshotTest extends EventTestCase
         $this->assertSame('Previously proposed description.', $snapshot['description']);
         $this->assertSame('Updated Hall', $snapshot['location']);
         $this->assertSame($previousSnapshot['ticket_types'], $snapshot['ticket_types']);
+    }
+
+    public function test_it_preserves_the_existing_slug_when_the_title_does_not_change(): void
+    {
+        $event = $this->makeEvent();
+        $ticket = $this->makeTicketType($event);
+
+        $snapshot = $this->app->make(BuildEventSubmissionSnapshot::class)->execute(
+            $event,
+            ['title' => $event->title, 'location' => 'New location'],
+            null
+        );
+
+        $this->assertSame($event->slug, $snapshot['slug']);
+        $this->assertSame('New location', $snapshot['location']);
+        $this->assertSame($ticket->id, $snapshot['ticket_types'][0]['id']);
+    }
+
+    public function test_it_adds_a_suffix_when_a_changed_title_slug_is_already_taken(): void
+    {
+        $event = $this->makeEvent();
+        $this->makeEvent(attributes: [
+            'title' => 'Proposed event title',
+            'slug' => 'proposed-event-title',
+        ]);
+
+        $snapshot = $this->app->make(BuildEventSubmissionSnapshot::class)->execute(
+            $event,
+            ['title' => 'Proposed event title'],
+            null
+        );
+
+        $this->assertSame('proposed-event-title-1', $snapshot['slug']);
     }
 }

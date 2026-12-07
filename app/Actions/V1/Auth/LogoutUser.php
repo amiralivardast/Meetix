@@ -7,7 +7,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 class LogoutUser
 {
-    public function handle(User $user): void
+    public function execute(User $user): void
     {
         $token = $user->currentAccessToken();
 

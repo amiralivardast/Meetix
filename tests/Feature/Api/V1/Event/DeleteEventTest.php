@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api\V1\Event;
 
 use App\Enums\EventStatus;
+use App\Enums\EventSubmissionStatus;
 use App\Enums\EventSubmissionType;
 use App\Enums\UserRole;
 use App\Models\Booking;
@@ -71,6 +72,33 @@ class DeleteEventTest extends EventTestCase
             'status' => 'cancelled',
         ]);
         $this->assertNotNull($submission->fresh()->cancelled_at);
+    }
+
+    public function test_cancellation_preserves_an_already_approved_submission(): void
+    {
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $admin = $this->makeUser(UserRole::ADMIN);
+        $event = $this->makeEvent(owner: $owner, status: EventStatus::PENDING);
+        $submission = $this->makeSubmission(
+            $event,
+            $owner,
+            EventSubmissionType::CREATE
+        );
+        $this->actingAs($admin);
+
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
+            ->assertOk();
+        $this->deleteJson("/api/v1/events/{$event->slug}")->assertOk();
+
+        $this->assertDatabaseHas('events', [
+            'id' => $event->id,
+            'status' => EventStatus::CANCELLED->value,
+        ]);
+        $this->assertDatabaseHas('event_submissions', [
+            'id' => $submission->id,
+            'status' => EventSubmissionStatus::APPROVED->value,
+            'reviewed_by' => $admin->id,
+        ]);
     }
 
     public function test_cancelled_event_cannot_be_approved_from_an_existing_pending_submission(): void

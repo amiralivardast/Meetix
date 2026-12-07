@@ -66,6 +66,33 @@ class RejectEventSubmissionTest extends EventSubmissionTestCase
         $this->assertDatabaseHas('event_submissions', ['id' => $submission->id, 'status' => 'rejected']);
     }
 
+    public function test_admin_can_reject_a_pending_update_for_a_completed_event_without_changing_the_event(): void
+    {
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $event = $this->makeEvent(owner: $owner, status: EventStatus::COMPLETED);
+        $submission = $this->makeSubmission(
+            $event,
+            $owner,
+            EventSubmissionType::UPDATE,
+            snapshot: $this->snapshot($event, ['title' => 'Proposed title'])
+        );
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [
+            'rejection_reason' => 'The event is already completed.',
+        ])->assertOk()->assertJsonPath('data.attributes.status', 'rejected');
+
+        $this->assertDatabaseHas('events', [
+            'id' => $event->id,
+            'title' => $event->title,
+            'status' => EventStatus::COMPLETED->value,
+        ]);
+        $this->assertDatabaseHas('event_submissions', [
+            'id' => $submission->id,
+            'status' => EventSubmissionStatus::REJECTED->value,
+        ]);
+    }
+
     public function test_rejection_reason_is_required_string_and_has_length_limits(): void
     {
         $admin = $this->makeUser(UserRole::ADMIN);

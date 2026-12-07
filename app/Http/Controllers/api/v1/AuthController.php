@@ -19,7 +19,7 @@ class AuthController extends Controller
         RegisterRequest $request,
         RegisterUser $action
     ): JsonResponse {
-        $result = $action->handle($request->validated());
+        $result = $action->execute($request->validated());
 
         return (new AuthResponseResource([
             'message' => 'Registration successful.',
@@ -32,7 +32,7 @@ class AuthController extends Controller
         LoginRequest $request,
         LoginUser $action
     ): JsonResponse {
-        $result = $action->handle($request->validated());
+        $result = $action->execute($request->validated());
 
         return (new AuthResponseResource([
             'message' => 'Login successful.',
@@ -45,7 +45,7 @@ class AuthController extends Controller
         Request $request,
         LogoutUser $action
     ): JsonResponse {
-        $action->handle($request->user());
+        $action->execute($request->user());
 
         return response()->json([
             'message' => 'Logout successful.',

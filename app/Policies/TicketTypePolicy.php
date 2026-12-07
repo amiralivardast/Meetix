@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\EventStatus;
 use App\Enums\UserRole;
 use App\Models\TicketType;
 use App\Models\User;
@@ -35,13 +36,41 @@ class TicketTypePolicy
 
     public function update(User $user, TicketType $ticketType): Response
     {
-        return $user->role === UserRole::ADMIN
-            ? Response::allow()
-            : Response::deny('Only administrators can update ticket types.');
+        if ($user->role !== UserRole::ADMIN) {
+            return Response::deny('Only administrators can update ticket types.');
+        }
+
+        if ($this->eventIsFinal($ticketType)) {
+            return Response::deny(
+                'Ticket types cannot be changed for cancelled or completed events.'
+            );
+        }
+
+        return Response::allow();
     }
 
-    public function delete(User $user, TicketType $ticketType): bool
+    public function delete(User $user, TicketType $ticketType): bool|Response
     {
-        return $user->role === UserRole::ADMIN;
+        if ($user->role !== UserRole::ADMIN) {
+            return false;
+        }
+
+        if ($this->eventIsFinal($ticketType)) {
+            return Response::deny(
+                'Ticket types cannot be changed for cancelled or completed events.'
+            );
+        }
+
+        return true;
+    }
+
+    private function eventIsFinal(TicketType $ticketType): bool
+    {
+        $event = $ticketType->event;
+
+        return $event !== null && in_array($event->status, [
+            EventStatus::CANCELLED,
+            EventStatus::COMPLETED,
+        ], true);
     }
 }

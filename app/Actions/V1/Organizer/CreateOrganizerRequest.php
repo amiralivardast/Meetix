@@ -11,9 +11,10 @@ use Illuminate\Validation\ValidationException;
 
 class CreateOrganizerRequest
 {
-    public function handle(User $user, array $attributes): OrganizerRequest
+    public function execute(User $user, array $attributes): OrganizerRequest
     {
         return DB::transaction(function () use ($user, $attributes) {
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
 
             if ($user->role !== UserRole::CUSTOMER) {
                 throw ValidationException::withMessages([

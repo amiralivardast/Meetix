@@ -89,7 +89,7 @@ class CategoryController extends Controller
         string $category,
         DeleteCategory $action
     ) {
-        // بررسی دسترسی قبل از بررسی وجود کتگوری
+        // بررسی دسترسی پیش از بررسی وجود دسته‌بندی
         $this->authorize('deleteAny', Category::class);
 
         $category = Category::where('slug', $category)->firstOrFail();

@@ -15,7 +15,8 @@ class ReviewEvent
 {
     public function __construct(
         private readonly SyncEventTicketTypes $syncTicketTypes,
-        private readonly GenerateUniqueEventSlug $generateSlug
+        private readonly GenerateUniqueEventSlug $generateSlug,
+        private readonly EnsureEventCategoryIsActive $ensureCategoryIsActive
     ) {}
 
     public function execute(
@@ -30,13 +31,15 @@ class ReviewEvent
             $approved,
             $rejectionReason
         ) {
-            $submission = EventSubmission::query()
-                ->lockForUpdate()
-                ->findOrFail($submission->id);
-
+            // Lock in the same order as event updates and cancellations:
+            // event first, then its submission rows.
             $event = Event::query()
                 ->lockForUpdate()
                 ->findOrFail($submission->event_id);
+
+            $submission = EventSubmission::query()
+                ->lockForUpdate()
+                ->findOrFail($submission->id);
 
             if ($submission->status === EventSubmissionStatus::CANCELLED) {
                 throw ValidationException::withMessages([
@@ -53,6 +56,12 @@ class ReviewEvent
             if ($approved && $event->status === EventStatus::CANCELLED) {
                 throw ValidationException::withMessages([
                     'event' => ['A cancelled event cannot be approved.'],
+                ]);
+            }
+
+            if ($approved && $event->status === EventStatus::COMPLETED) {
+                throw ValidationException::withMessages([
+                    'event' => ['A completed event cannot be updated.'],
                 ]);
             }
 
@@ -95,6 +104,8 @@ class ReviewEvent
 
     private function applySnapshot(Event $event, array $snapshot): void
     {
+        $this->ensureCategoryIsActive->execute((int) $snapshot['category_id']);
+
         $event->category_id = $snapshot['category_id'];
         $event->title = $snapshot['title'];
         $event->slug = $this->generateSlug->execute(

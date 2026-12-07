@@ -31,6 +31,8 @@ class StoreEventRequest extends FormRequest
             'end_at' => ['required', 'date', 'after:start_at'],
 
             ...$this->ticketTypeRules(),
+
+            'ticket_types.*.id' => ['prohibited'],
         ];
     }
 }

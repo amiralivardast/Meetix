@@ -6,10 +6,36 @@ use App\Enums\EventStatus;
 use App\Enums\EventSubmissionStatus;
 use App\Enums\EventSubmissionType;
 use App\Enums\UserRole;
+use App\Actions\V1\Event\UpdateEvent;
 use App\Models\EventSubmission;
+use Illuminate\Validation\ValidationException;
 
 class UpdateEventTest extends EventTestCase
 {
+    public function test_admin_action_rechecks_category_activity_before_reassigning_an_event(): void
+    {
+        $event = $this->makeEvent();
+        $inactiveCategory = $this->makeCategory(['is_active' => false]);
+        $admin = $this->makeUser(UserRole::ADMIN);
+
+        try {
+            $this->app->make(UpdateEvent::class)->execute(
+                $admin,
+                $event,
+                ['category_id' => $inactiveCategory->id]
+            );
+
+            $this->fail('An event was reassigned to an inactive category.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                'The selected category is not active.',
+                $exception->errors()['category_id'][0]
+            );
+        }
+
+        $this->assertSame($event->category_id, $event->fresh()->category_id);
+    }
+
     public function test_admin_can_partially_update_event_and_ticket_types(): void
     {
         $event = $this->makeEvent();
@@ -73,6 +99,29 @@ class UpdateEventTest extends EventTestCase
         $this->assertSame(EventSubmissionType::UPDATE, $submission->type);
         $this->assertSame($originalTitle, $event->fresh()->title);
         $this->assertSame(1000, $ticket->fresh()->price);
+    }
+
+    public function test_approved_organizer_title_change_updates_the_event_slug(): void
+    {
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $event = $this->makeEvent(owner: $owner);
+        $this->actingAs($owner);
+
+        $response = $this->patchJson("/api/v1/events/{$event->slug}", [
+            'title' => 'Organizer Proposed Title',
+        ])->assertOk();
+
+        $submissionUlid = $response->json('data.ulid');
+
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+        $this->patchJson("/api/v1/admin/event-submissions/{$submissionUlid}/approve")
+            ->assertOk();
+
+        $this->assertDatabaseHas('events', [
+            'id' => $event->id,
+            'title' => 'Organizer Proposed Title',
+            'slug' => 'organizer-proposed-title',
+        ]);
     }
 
     public function test_owner_patch_to_pending_create_updates_existing_submission_snapshot(): void
