@@ -9,6 +9,8 @@ use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\EventSubmissionController;
 use App\Http\Controllers\Api\V1\TicketTypeController;
 use App\Http\Controllers\Api\V1\EventFavoriteController;
+use App\Http\Controllers\Api\V1\AdminUserController;
+use App\Http\Controllers\Api\V1\AdminUserAccessAuditController;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
 
@@ -150,6 +152,27 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // Admin Events - Admin only
         Route::get('/admin/events', [EventController::class, 'adminIndex'])
             ->name('admin.events.index');
+
+        // Admin User Management
+        Route::get('/admin/users', [AdminUserController::class, 'index'])
+            ->name('admin.users.index');
+
+        Route::get('/admin/users/{user}', [AdminUserController::class, 'show'])
+            ->name('admin.users.show');
+
+        Route::patch('/admin/users/{user}', [AdminUserController::class, 'update'])
+            ->name('admin.users.update');
+
+        // Read-only audit history for administrator account access changes
+        Route::get('/admin/user-access-audits', [
+            AdminUserAccessAuditController::class,
+            'index',
+        ])->name('admin.user-access-audits.index');
+
+        Route::get('/admin/user-access-audits/{userAccessAudit}', [
+            AdminUserAccessAuditController::class,
+            'show',
+        ])->name('admin.user-access-audits.show');
 
         // Admin Category Management
         Route::post('/categories', [CategoryController::class, 'store'])

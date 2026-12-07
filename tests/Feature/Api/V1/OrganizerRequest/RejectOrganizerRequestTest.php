@@ -81,6 +81,7 @@ class RejectOrganizerRequestTest extends OrganizerRequestTestCase
             'reviewed_by' => $admin->id,
         ]);
         $this->assertNotNull($request->fresh()->reviewed_at);
+        $this->assertDatabaseCount('user_access_audits', 0);
     }
 
     public static function invalidReasons(): array

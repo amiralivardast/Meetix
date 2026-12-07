@@ -84,4 +84,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(EventSubmission::class, 'reviewed_by');
     }
+
+    public function accessAudits(): HasMany
+    {
+        return $this->hasMany(UserAccessAudit::class, 'subject_id');
+    }
+
+    public function recordedAccessAudits(): HasMany
+    {
+        return $this->hasMany(UserAccessAudit::class, 'actor_id');
+    }
 }

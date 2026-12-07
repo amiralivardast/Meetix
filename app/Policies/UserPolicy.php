@@ -29,13 +29,27 @@ class UserPolicy
 
     public function update(User $user, User $targetUser): bool
     {
+        return $user->id === $targetUser->id
+            || ($user->role === UserRole::ADMIN
+                && $targetUser->role !== UserRole::ADMIN);
+    }
+
+    public function adminView(User $user, User $targetUser): bool
+    {
+        return $user->role === UserRole::ADMIN;
+    }
+
+    public function adminUpdate(User $user, User $targetUser): bool
+    {
         return $user->role === UserRole::ADMIN
-            || $user->id === $targetUser->id;
+            && $targetUser->role !== UserRole::ADMIN
+            && $user->id !== $targetUser->id;
     }
 
     public function delete(User $user, User $targetUser): bool
     {
         return $user->role === UserRole::ADMIN
+            && $targetUser->role !== UserRole::ADMIN
             && $user->id !== $targetUser->id;
     }
 }

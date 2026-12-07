@@ -4,7 +4,10 @@ namespace Tests\Feature\Api\V1\OrganizerRequest;
 
 use App\Enums\OrganizerRequestStatus;
 use App\Enums\UserRole;
+use App\Actions\V1\User\RecordUserAccessAudit;
+use App\Models\UserAccessAudit;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 
 class ApproveOrganizerRequestTest extends OrganizerRequestTestCase
 {
@@ -58,12 +61,63 @@ class ApproveOrganizerRequestTest extends OrganizerRequestTestCase
             ->assertJsonPath('data.reviewer.id', $admin->id);
 
         $this->assertSame(UserRole::ORGANIZER, $owner->fresh()->role);
+        $audit = $owner->accessAudits()->firstOrFail();
+        $this->assertSame($admin->id, $audit->actor_id);
+        $this->assertSame(UserAccessAudit::EVENT_ORGANIZER_REQUEST_APPROVED, $audit->event_type);
+        $this->assertSame([
+            'role' => ['from' => 'customer', 'to' => 'organizer'],
+        ], $audit->changes);
         $this->assertDatabaseHas('organizer_requests', [
             'id' => $request->id,
             'status' => OrganizerRequestStatus::APPROVED->value,
             'reviewed_by' => $admin->id,
         ]);
         $this->assertNotNull($request->fresh()->reviewed_at);
+    }
+
+    public static function usersNoLongerEligibleForApproval(): array
+    {
+        return [
+            'already organizer' => [UserRole::ORGANIZER],
+            'promoted to admin' => [UserRole::ADMIN],
+        ];
+    }
+
+    #[DataProvider('usersNoLongerEligibleForApproval')]
+    public function test_admin_cannot_approve_a_request_after_the_owner_role_changed(
+        UserRole $role
+    ): void {
+        $owner = $this->makeUser();
+        $request = $this->makeOrganizerRequest($owner);
+        $owner->forceFill(['role' => $role])->save();
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->patchJson("/api/v1/organizer-requests/{$request->ulid}/approve")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('user');
+
+        $this->assertSame(OrganizerRequestStatus::PENDING, $request->fresh()->status);
+        $this->assertSame($role, $owner->fresh()->role);
+        $this->assertDatabaseCount('user_access_audits', 0);
+    }
+
+    public function test_approval_and_role_audit_roll_back_together_if_audit_storage_fails(): void
+    {
+        $owner = $this->makeUser();
+        $request = $this->makeOrganizerRequest($owner);
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->mock(RecordUserAccessAudit::class)
+            ->shouldReceive('execute')
+            ->once()
+            ->andThrow(new RuntimeException('Audit storage failed.'));
+
+        $this->patchJson("/api/v1/organizer-requests/{$request->ulid}/approve")
+            ->assertServerError();
+
+        $this->assertSame(OrganizerRequestStatus::PENDING, $request->fresh()->status);
+        $this->assertSame(UserRole::CUSTOMER, $owner->fresh()->role);
+        $this->assertDatabaseCount('user_access_audits', 0);
     }
 
     public function test_admin_gets_not_found_for_a_missing_request(): void
