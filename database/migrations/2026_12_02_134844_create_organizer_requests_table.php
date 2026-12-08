@@ -10,6 +10,7 @@ return new class extends Migration
     {
         Schema::create('organizer_requests', function (Blueprint $table) {
             $table->id();
+            $table->ulid('ulid')->nullable()->unique();
 
             $table->foreignId('user_id')
                 ->constrained('users')
@@ -27,6 +28,7 @@ return new class extends Migration
             $table->text('rejection_reason')->nullable();
 
             $table->timestamp('reviewed_at')->nullable();
+            $table->timestamp('cancelled_at')->nullable();
 
             $table->timestamps();
 

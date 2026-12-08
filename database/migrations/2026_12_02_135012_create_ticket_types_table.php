@@ -10,6 +10,7 @@ return new class extends Migration
     {
         Schema::create('ticket_types', function (Blueprint $table) {
             $table->id();
+            $table->ulid('ulid')->nullable()->unique();
 
             $table->foreignId('event_id')
                 ->constrained('events')

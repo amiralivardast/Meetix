@@ -10,6 +10,7 @@ return new class extends Migration
     {
         Schema::create('event_submissions', function (Blueprint $table) {
             $table->id();
+            $table->ulid('ulid')->nullable()->unique();
 
             $table->foreignId('event_id')
                 ->constrained()
@@ -33,6 +34,7 @@ return new class extends Migration
 
             $table->timestamp('submitted_at')->useCurrent();
             $table->timestamp('reviewed_at')->nullable();
+            $table->timestamp('cancelled_at')->nullable();
 
             $table->timestamps();
 
