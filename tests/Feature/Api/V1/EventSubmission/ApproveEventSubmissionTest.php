@@ -119,6 +119,30 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         ];
     }
 
+    public function test_admin_cannot_approve_when_event_end_time_has_arrived_even_if_start_is_in_the_future(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-08 10:00:00'));
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $admin = $this->makeUser(UserRole::ADMIN);
+        $event = $this->makeEvent(
+            owner: $owner,
+            status: EventStatus::PENDING,
+            attributes: [
+                'start_at' => now()->addHour(),
+                'end_at' => now(),
+            ]
+        );
+        $submission = $this->makeSubmission($event, $owner, EventSubmissionType::CREATE);
+        $this->actingAs($admin);
+
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.event.0', 'An event cannot be approved after it has started or ended.');
+
+        $this->assertSame(EventStatus::PENDING, $event->fresh()->status);
+        $this->assertSame(EventSubmissionStatus::PENDING, $submission->fresh()->status);
+    }
+
     #[DataProvider('startedEventOffsets')]
     public function test_admin_cannot_approve_after_or_at_event_start(int $offsetSeconds): void
     {
@@ -138,7 +162,7 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
 
         $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
             ->assertUnprocessable()
-            ->assertJsonPath('errors.event.0', 'An event cannot be approved after it has started.');
+            ->assertJsonPath('errors.event.0', 'An event cannot be approved after it has started or ended.');
 
         $this->assertSame(EventStatus::PENDING, $event->fresh()->status);
         $this->assertDatabaseHas('event_submissions', [

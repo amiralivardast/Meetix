@@ -70,9 +70,16 @@ class ReviewEvent
                 ]);
             }
 
-            if ($approved && $event->start_at->lessThanOrEqualTo(now())) {
+            $approvalTime = now();
+
+            if (
+                $approved && (
+                    $event->start_at->lessThanOrEqualTo($approvalTime) ||
+                    $event->end_at->lessThanOrEqualTo($approvalTime)
+                )
+            ) {
                 throw ValidationException::withMessages([
-                    'event' => ['An event cannot be approved after it has started.'],
+                    'event' => ['An event cannot be approved after it has started or ended.'],
                 ]);
             }
 

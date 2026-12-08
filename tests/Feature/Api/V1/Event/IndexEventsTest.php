@@ -4,6 +4,7 @@ namespace Tests\Feature\Api\V1\Event;
 
 use App\Enums\EventStatus;
 use App\Enums\UserRole;
+use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class IndexEventsTest extends EventTestCase
@@ -21,6 +22,23 @@ class IndexEventsTest extends EventTestCase
 
         $this->assertSame([$visible->id], collect($response->json('data'))->pluck('id')->all());
         $this->assertSame(1, $response->json('meta.total'));
+    }
+
+    public function test_guest_listing_excludes_published_events_whose_end_time_has_arrived(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-08 10:00:00'));
+        $ended = $this->makeEvent(attributes: [
+            'start_at' => now()->subHours(2),
+            'end_at' => now(),
+        ]);
+        $this->makeTicketType($ended);
+
+        $this->getJson('/api/v1/events')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 0)
+            ->assertJsonCount(0, 'data');
+
+        $this->assertSame(EventStatus::PUBLISHED, $ended->fresh()->status);
     }
 
     public static function roles(): array

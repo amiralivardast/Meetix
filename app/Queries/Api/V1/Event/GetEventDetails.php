@@ -20,7 +20,10 @@ class GetEventDetails
         $ticketTypes = $event->ticketTypes();
 
         if (! $canManage) {
-            if ($event->status !== EventStatus::PUBLISHED) {
+            if (
+                $event->status !== EventStatus::PUBLISHED ||
+                $event->end_at->lessThanOrEqualTo(now())
+            ) {
                 return null;
             }
 

@@ -6,6 +6,7 @@ use App\Enums\EventStatus;
 use App\Enums\UserRole;
 use App\Models\Event;
 use App\Queries\Api\V1\Event\GetEventDetails;
+use Illuminate\Support\Carbon;
 use Tests\Feature\Api\V1\Event\EventTestCase;
 
 class GetEventDetailsTest extends EventTestCase
@@ -63,5 +64,31 @@ class GetEventDetailsTest extends EventTestCase
         $this->assertNull($query->execute('missing-event', null));
         $this->assertNull($query->execute($unpublished->slug, null));
         $this->assertNull($query->execute($noActiveTypes->slug, null));
+    }
+
+    public function test_it_hides_ended_published_events_from_public_users_but_keeps_manager_access(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-08 10:00:00'));
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $event = $this->makeEvent(
+            owner: $owner,
+            status: EventStatus::PUBLISHED,
+            attributes: [
+                'start_at' => now()->subHours(2),
+                'end_at' => now(),
+            ]
+        );
+        $this->makeTicketType($event);
+        $query = $this->app->make(GetEventDetails::class);
+
+        $this->assertNull($query->execute($event->slug, null));
+        $this->assertNull(
+            $query->execute($event->slug, $this->makeUser(UserRole::CUSTOMER))
+        );
+        $this->assertInstanceOf(Event::class, $query->execute($event->slug, $owner));
+        $this->assertInstanceOf(
+            Event::class,
+            $query->execute($event->slug, $this->makeUser(UserRole::ADMIN))
+        );
     }
 }

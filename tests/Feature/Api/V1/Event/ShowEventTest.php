@@ -4,6 +4,7 @@ namespace Tests\Feature\Api\V1\Event;
 
 use App\Enums\EventStatus;
 use App\Enums\UserRole;
+use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class ShowEventTest extends EventTestCase
@@ -20,6 +21,39 @@ class ShowEventTest extends EventTestCase
             ->assertJsonPath('data.attributes.status', 'published')
             ->assertJsonPath('data.relationships.ticket_types.0.id', $ticket->id)
             ->assertJsonCount(1, 'data.relationships.ticket_types');
+    }
+
+    public function test_ended_published_event_is_hidden_from_public_but_remains_visible_to_managers(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-08 10:00:00'));
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $event = $this->makeEvent(
+            owner: $owner,
+            attributes: [
+                'start_at' => now()->subHours(2),
+                'end_at' => now(),
+            ]
+        );
+        $this->makeTicketType($event);
+
+        $this->getJson("/api/v1/events/{$event->slug}")
+            ->assertNotFound()
+            ->assertJsonPath('message', 'Event not found.');
+
+        $customer = $this->makeUser(UserRole::CUSTOMER);
+        $this->actingAs($customer)
+            ->getJson("/api/v1/events/{$event->slug}")
+            ->assertNotFound()
+            ->assertJsonPath('message', 'Event not found.');
+
+        foreach ([$owner, $this->makeUser(UserRole::ADMIN)] as $manager) {
+            $this->actingAs($manager)
+                ->getJson("/api/v1/events/{$event->slug}")
+                ->assertOk()
+                ->assertJsonPath('data.id', $event->id);
+        }
+
+        $this->assertSame(EventStatus::PUBLISHED, $event->fresh()->status);
     }
 
     public function test_event_id_is_not_accepted_as_a_route_identifier(): void

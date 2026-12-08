@@ -32,6 +32,7 @@ class EventController extends Controller
         $query = Event::query()
             ->with(['category', 'organizer'])
             ->where('status', EventStatus::PUBLISHED->value)
+            ->where('end_at', '>', now())
             ->whereHas('ticketTypes', function ($query) {
                 $query->where('is_active', true);
             });
