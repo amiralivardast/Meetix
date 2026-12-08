@@ -26,7 +26,7 @@ class UpdateUserAccess
             $actor = User::query()->findOrFail($actor->id);
 
             if (
-                $actor->role !== UserRole::ADMIN
+                ! $actor->role->hasAdminAccess()
                 || $actor->status !== UserStatus::ACTIVE
                 || $actor->is($target)
             ) {
@@ -39,7 +39,10 @@ class UpdateUserAccess
                 ->lockForUpdate()
                 ->findOrFail($target->id);
 
-            if ($user->role === UserRole::ADMIN) {
+            if (
+                ($user->role === UserRole::PLATFORM_OWNER && $actor->role !== UserRole::PLATFORM_OWNER)
+                || ($user->role === UserRole::ADMIN && $actor->role !== UserRole::PLATFORM_OWNER)
+            ) {
                 throw ValidationException::withMessages([
                     'user' => ['Administrator accounts cannot be changed through user management.'],
                 ]);
@@ -48,11 +51,22 @@ class UpdateUserAccess
             $role = array_key_exists('role', $attributes)
                 ? UserRole::from($attributes['role'])
                 : $user->role;
+            if (
+                $actor->role !== UserRole::PLATFORM_OWNER &&
+                in_array($role, [UserRole::ADMIN, UserRole::PLATFORM_OWNER], true)
+            ) {
+                throw ValidationException::withMessages([
+                    'role' => ['Only a platform owner can assign administrator access.'],
+                ]);
+            }
             $status = array_key_exists('status', $attributes)
                 ? UserStatus::from($attributes['status'])
                 : $user->status;
 
-            if ($role === UserRole::ADMIN && $status === UserStatus::SUSPENDED) {
+            if (
+                in_array($role, [UserRole::ADMIN, UserRole::PLATFORM_OWNER], true)
+                && $status === UserStatus::SUSPENDED
+            ) {
                 throw ValidationException::withMessages([
                     'status' => ['An administrator account must remain active.'],
                 ]);

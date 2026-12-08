@@ -30,7 +30,7 @@ class TicketTypePolicyTest extends PolicyTestCase
         $this->assertFalse(Gate::forUser(null)->allows('view', $ticketType));
 
         foreach (UserRole::cases() as $role) {
-            $canManage = $role === UserRole::ADMIN || $role === UserRole::ORGANIZER;
+            $canManage = $role->hasAdminAccess() || $role === UserRole::ORGANIZER;
 
             $this->assertSame(
                 $canManage,
@@ -55,11 +55,11 @@ class TicketTypePolicyTest extends PolicyTestCase
 
     public function test_only_admin_can_create_or_update_ticket_types(): void
     {
-        $ticketType = new TicketType();
+        $ticketType = new TicketType;
 
         foreach (UserRole::cases() as $role) {
             $user = $this->makePolicyUser($role);
-            $expected = $role === UserRole::ADMIN;
+            $expected = $role->hasAdminAccess();
 
             $this->assertSame($expected, $user->can('create', TicketType::class));
             $this->assertSame($expected, $user->can('update', $ticketType));

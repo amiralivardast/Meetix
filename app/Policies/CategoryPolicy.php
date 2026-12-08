@@ -4,7 +4,6 @@ namespace App\Policies;
 
 use App\Models\Category;
 use App\Models\User;
-use App\Enums\UserRole;
 use Illuminate\Auth\Access\Response;
 
 class CategoryPolicy
@@ -16,40 +15,40 @@ class CategoryPolicy
 
     public function viewAnyInactive(?User $user): bool
     {
-        return $user?->role === UserRole::ADMIN;
+        return $user?->role?->hasAdminAccess() ?? false;
     }
 
     public function view(?User $user, Category $category): bool
     {
         return $category->is_active
-            || $user?->role === UserRole::ADMIN;
+            || ($user?->role?->hasAdminAccess() ?? false);
     }
 
     public function create(User $user): bool
     {
-        return $user->role === UserRole::ADMIN;
+        return $user->role->hasAdminAccess();
     }
 
     public function update(User $user, Category $category): bool
     {
-        return $user->role === UserRole::ADMIN;
+        return $user->role->hasAdminAccess();
     }
 
     public function updateAny(User $user): Response
     {
-        return $user->role === UserRole::ADMIN
+        return $user->role->hasAdminAccess()
             ? Response::allow()
             : Response::deny('Only administrators can update categories.');
     }
 
     public function delete(User $user, Category $category): bool
     {
-        return $user->role === UserRole::ADMIN;
+        return $user->role->hasAdminAccess();
     }
 
     public function deleteAny(User $user): Response
     {
-        return $user->role === UserRole::ADMIN
+        return $user->role->hasAdminAccess()
             ? Response::allow()
             : Response::deny('You do not have permission to delete categories.');
     }

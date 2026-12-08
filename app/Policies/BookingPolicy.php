@@ -16,7 +16,7 @@ class BookingPolicy
 
     public function view(User $user, Booking $booking): bool
     {
-        return $user->role === UserRole::ADMIN
+        return $user->role->hasAdminAccess()
             || (
                 $user->role === UserRole::CUSTOMER
                 && $booking->user_id === $user->id
@@ -34,7 +34,7 @@ class BookingPolicy
 
     public function viewBookings(User $user, Event $event): bool
     {
-        return $user->role === UserRole::ADMIN
+        return $user->role->hasAdminAccess()
             || (
                 $user->role === UserRole::ORGANIZER
                 && $event->organizer_id === $user->id
@@ -43,7 +43,7 @@ class BookingPolicy
 
     public function cancel(User $user, Booking $booking): bool
     {
-        return $user->role === UserRole::ADMIN
+        return $user->role->hasAdminAccess()
             || (
                 $user->role === UserRole::CUSTOMER
                 && $booking->user_id === $user->id

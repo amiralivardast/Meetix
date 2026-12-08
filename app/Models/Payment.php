@@ -4,8 +4,8 @@ namespace App\Models;
 
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Payment extends Model
@@ -15,7 +15,16 @@ class Payment extends Model
     protected $fillable = [
         'amount',
         'method',
+        'status',
+        'transaction_id',
+        'failure_reason',
+        'paid_at',
     ];
+
+    public function getRouteKeyName(): string
+    {
+        return 'transaction_id';
+    }
 
     protected function casts(): array
     {

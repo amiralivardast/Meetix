@@ -1,17 +1,19 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Middleware\EnsureUserIsActive;
-use App\Http\Controllers\Api\V1\AuthController;
-use App\Http\Controllers\Api\V1\OrganizerRequestController;
-use App\Http\Controllers\Api\V1\EventController;
-use App\Http\Controllers\Api\V1\CategoryController;
-use App\Http\Controllers\Api\V1\EventSubmissionController;
-use App\Http\Controllers\Api\V1\TicketTypeController;
-use App\Http\Controllers\Api\V1\EventFavoriteController;
-use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AdminUserAccessAuditController;
+use App\Http\Controllers\Api\V1\AdminUserController;
+use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BookingController;
+use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\EventController;
+use App\Http\Controllers\Api\V1\EventFavoriteController;
+use App\Http\Controllers\Api\V1\EventSubmissionController;
+use App\Http\Controllers\Api\V1\OrganizerRequestController;
+use App\Http\Controllers\Api\V1\PaymentController;
+use App\Http\Controllers\Api\V1\TicketController;
+use App\Http\Controllers\Api\V1\TicketTypeController;
+use App\Http\Middleware\EnsureUserIsActive;
+use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
 
@@ -114,6 +116,21 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::patch('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])
             ->name('bookings.cancel');
+
+        Route::post('/bookings/{booking}/payments', [PaymentController::class, 'store'])
+            ->middleware('throttle:10,1')
+            ->name('bookings.payments.store');
+
+        Route::patch('/bookings/{booking}/payments/{payment}/simulate', [PaymentController::class, 'simulate'])
+            ->middleware('throttle:10,1')
+            ->name('bookings.payments.simulate');
+
+        // Issued tickets
+        Route::get('/my-tickets', [TicketController::class, 'myTickets'])
+            ->name('my-tickets.index');
+
+        Route::get('/tickets/{ticket}', [TicketController::class, 'show'])
+            ->name('tickets.show');
 
         // Replace Event
         Route::put('/events/{event}', [EventController::class, 'replace'])

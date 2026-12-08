@@ -16,12 +16,12 @@ class OrganizerRequestPolicy
 
     public function viewAll(User $user): bool
     {
-        return $user->role === UserRole::ADMIN;
+        return $user->role->hasAdminAccess();
     }
 
     public function view(User $user, OrganizerRequest $organizerRequest): Response
     {
-        return $user->role === UserRole::ADMIN
+        return $user->role->hasAdminAccess()
             || $organizerRequest->user_id === $user->id
             ? Response::allow()
             : Response::deny('You do not have permission to access this organizer request.');
@@ -34,19 +34,19 @@ class OrganizerRequestPolicy
 
     public function review(User $user, OrganizerRequest $organizerRequest): bool
     {
-        return $user->role === UserRole::ADMIN;
+        return $user->role->hasAdminAccess();
     }
 
     public function approveAny(User $user): Response
     {
-        return $user->role === UserRole::ADMIN
+        return $user->role->hasAdminAccess()
             ? Response::allow()
             : Response::deny('You do not have permission to approve organizer requests.');
     }
 
     public function rejectAny(User $user): Response
     {
-        return $user->role === UserRole::ADMIN
+        return $user->role->hasAdminAccess()
             ? Response::allow()
             : Response::deny('You do not have permission to reject organizer requests.');
     }

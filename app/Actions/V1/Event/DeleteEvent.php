@@ -12,7 +12,8 @@ use Illuminate\Validation\ValidationException;
 class DeleteEvent
 {
     public function __construct(
-        private readonly CancelPendingBookings $cancelPendingBookings
+        private readonly CancelPendingBookings $cancelPendingBookings,
+        private readonly CancelActiveEventTickets $cancelActiveTickets
     ) {}
 
     public function execute(Event $event): void
@@ -48,6 +49,7 @@ class DeleteEvent
                 ]);
 
             $this->cancelPendingBookings->execute($event);
+            $this->cancelActiveTickets->execute($event);
 
             $event->update(['status' => EventStatus::CANCELLED]);
         }, 3);

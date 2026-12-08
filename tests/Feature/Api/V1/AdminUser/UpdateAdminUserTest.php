@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Api\V1\AdminUser;
 
+use App\Enums\OrganizerRequestStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
-use App\Enums\OrganizerRequestStatus;
 use App\Models\OrganizerRequest;
 use Illuminate\Support\Facades\Auth;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -55,7 +55,6 @@ class UpdateAdminUserTest extends AdminUserTestCase
         return [
             'demote organizer to customer' => [UserRole::CUSTOMER, UserRole::ORGANIZER],
             'promote customer to organizer' => [UserRole::ORGANIZER, UserRole::CUSTOMER],
-            'promote customer to admin' => [UserRole::ADMIN, UserRole::CUSTOMER],
         ];
     }
 
@@ -63,8 +62,7 @@ class UpdateAdminUserTest extends AdminUserTestCase
     public function test_admin_can_assign_any_defined_role_to_a_non_admin(
         UserRole $role,
         UserRole $initialRole
-    ): void
-    {
+    ): void {
         $target = $this->makeUser($initialRole);
         $this->actingAs($this->admin());
 
@@ -77,12 +75,60 @@ class UpdateAdminUserTest extends AdminUserTestCase
         $this->assertSame($role, $target->fresh()->role);
     }
 
+    public function test_admin_cannot_promote_a_customer_to_admin(): void
+    {
+        $target = $this->makeUser(UserRole::CUSTOMER);
+        $this->actingAs($this->admin());
+
+        $this->patchJson("/api/v1/admin/users/{$target->id}", ['role' => UserRole::ADMIN->value])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('role');
+
+        $this->assertSame(UserRole::CUSTOMER, $target->fresh()->role);
+    }
+
+    public function test_platform_owner_can_promote_a_customer_to_admin(): void
+    {
+        $owner = $this->makeUser(UserRole::PLATFORM_OWNER);
+        $target = $this->makeUser(UserRole::CUSTOMER);
+        $this->actingAs($owner);
+
+        $this->patchJson("/api/v1/admin/users/{$target->id}", ['role' => UserRole::ADMIN->value])
+            ->assertOk()
+            ->assertJsonPath('data.role', UserRole::ADMIN->value);
+
+        $this->assertSame(UserRole::ADMIN, $target->fresh()->role);
+    }
+
+    public function test_platform_owner_can_manage_another_platform_owner(): void
+    {
+        $owner = $this->makeUser(UserRole::PLATFORM_OWNER);
+        $otherOwner = $this->makeUser(UserRole::PLATFORM_OWNER);
+        $this->actingAs($owner);
+
+        $this->patchJson("/api/v1/admin/users/{$otherOwner->id}", ['role' => UserRole::ADMIN->value])
+            ->assertOk()
+            ->assertJsonPath('data.role', UserRole::ADMIN->value);
+
+        $this->assertSame(UserRole::ADMIN, $otherOwner->fresh()->role);
+    }
+
+    public function test_platform_owner_cannot_change_own_account(): void
+    {
+        $owner = $this->makeUser(UserRole::PLATFORM_OWNER);
+        $this->actingAs($owner);
+
+        $this->patchJson("/api/v1/admin/users/{$owner->id}", ['role' => UserRole::ADMIN->value])
+            ->assertForbidden();
+
+        $this->assertSame(UserRole::PLATFORM_OWNER, $owner->fresh()->role);
+    }
+
     public static function roleChanges(): array
     {
         return [
             'customer promoted to organizer' => [UserRole::CUSTOMER, UserRole::ORGANIZER],
             'organizer demoted to customer' => [UserRole::ORGANIZER, UserRole::CUSTOMER],
-            'customer promoted to admin' => [UserRole::CUSTOMER, UserRole::ADMIN],
         ];
     }
 
@@ -135,7 +181,6 @@ class UpdateAdminUserTest extends AdminUserTestCase
     {
         return [
             'organizer' => [UserRole::ORGANIZER],
-            'admin' => [UserRole::ADMIN],
         ];
     }
 

@@ -17,7 +17,7 @@ class TicketPolicy
     {
         $booking = $ticket->bookingItem?->booking;
 
-        return $user->role === UserRole::ADMIN
+        return $user->role->hasAdminAccess()
             || (
                 $user->role === UserRole::CUSTOMER
                 && $booking?->user_id === $user->id
@@ -30,7 +30,7 @@ class TicketPolicy
 
     public function checkIn(User $user, Ticket $ticket): bool
     {
-        return $user->role === UserRole::ADMIN
+        return $user->role->hasAdminAccess()
             || (
                 $user->role === UserRole::ORGANIZER
                 && $ticket->bookingItem?->booking?->event?->organizer_id === $user->id

@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use App\Enums\TicketStatus;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Ticket extends Model
@@ -15,6 +15,11 @@ class Ticket extends Model
         'attendee_name',
         'attendee_email',
     ];
+
+    public function getRouteKeyName(): string
+    {
+        return 'ticket_code';
+    }
 
     protected function casts(): array
     {

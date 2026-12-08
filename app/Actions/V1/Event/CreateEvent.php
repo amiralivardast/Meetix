@@ -3,7 +3,6 @@
 namespace App\Actions\V1\Event;
 
 use App\Enums\EventStatus;
-use App\Enums\UserRole;
 use App\Models\Event;
 use App\Models\EventSubmission;
 use App\Models\User;
@@ -25,7 +24,7 @@ class CreateEvent
         return DB::transaction(function () use ($data, $user) {
             $this->ensureCategoryIsActive->execute((int) $data['category_id']);
 
-            $isAdmin = $user->role === UserRole::ADMIN;
+            $isAdmin = $user->role->hasAdminAccess();
 
             $ticketTypes = $data['ticket_types'];
             unset($data['ticket_types']);

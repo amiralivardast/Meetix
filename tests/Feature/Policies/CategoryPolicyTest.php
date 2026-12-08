@@ -14,7 +14,7 @@ class CategoryPolicyTest extends PolicyTestCase
 
         foreach (UserRole::cases() as $role) {
             $this->assertSame(
-                $role === UserRole::ADMIN,
+                $role->hasAdminAccess(),
                 $this->makePolicyUser($role)->can('view', $category),
                 "Unexpected inactive-category visibility for {$role->value}."
             );
@@ -24,7 +24,7 @@ class CategoryPolicyTest extends PolicyTestCase
 
         foreach (UserRole::cases() as $role) {
             $this->assertSame(
-                $role === UserRole::ADMIN,
+                $role->hasAdminAccess(),
                 $this->makePolicyUser($role)->can('viewAnyInactive', Category::class)
             );
         }
@@ -34,7 +34,7 @@ class CategoryPolicyTest extends PolicyTestCase
     {
         foreach (UserRole::cases() as $role) {
             $user = $this->makePolicyUser($role);
-            $expected = $role === UserRole::ADMIN;
+            $expected = $role->hasAdminAccess();
 
             $this->assertSame($expected, $user->can('updateAny', Category::class));
             $this->assertSame($expected, $user->can('deleteAny', Category::class));

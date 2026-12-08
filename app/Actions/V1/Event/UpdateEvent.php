@@ -3,7 +3,6 @@
 namespace App\Actions\V1\Event;
 
 use App\Enums\EventStatus;
-use App\Enums\UserRole;
 use App\Models\Event;
 use App\Models\EventSubmission;
 use App\Models\User;
@@ -32,7 +31,7 @@ class UpdateEvent
 
             $this->ensureEventCanBeEdited($event);
 
-            if ($user->role === UserRole::ADMIN) {
+            if ($user->role->hasAdminAccess()) {
                 return $this->updateEventDirectly->execute(
                     $event,
                     $data,

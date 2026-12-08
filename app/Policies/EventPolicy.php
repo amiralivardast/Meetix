@@ -29,13 +29,14 @@ class EventPolicy
         return in_array($user->role, [
             UserRole::ORGANIZER,
             UserRole::ADMIN,
+            UserRole::PLATFORM_OWNER,
         ], true);
     }
 
     // All events: Admin only.
     public function manageAny(User $user): bool
     {
-        return $user->role === UserRole::ADMIN;
+        return $user->role->hasAdminAccess();
     }
 
     public function manageTicketTypes(User $user, Event $event): bool
@@ -49,11 +50,11 @@ class EventPolicy
             return true;
         }
 
-        if (!$user) {
+        if (! $user) {
             return false;
         }
 
-        if ($user->role === UserRole::ADMIN) {
+        if ($user->role->hasAdminAccess()) {
             return true;
         }
 
@@ -65,13 +66,14 @@ class EventPolicy
     {
         return in_array($user->role, [
             UserRole::ADMIN,
+            UserRole::PLATFORM_OWNER,
             UserRole::ORGANIZER,
         ], true);
     }
 
     public function update(User $user, Event $event): bool
     {
-        return $user->role === UserRole::ADMIN
+        return $user->role->hasAdminAccess()
             || (
                 $user->role === UserRole::ORGANIZER
                 && $event->organizer_id === $user->id
@@ -82,5 +84,4 @@ class EventPolicy
     {
         return $this->update($user, $event);
     }
-
 }

@@ -3,7 +3,6 @@
 namespace App\Policies;
 
 use App\Enums\EventStatus;
-use App\Enums\UserRole;
 use App\Models\TicketType;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -29,14 +28,14 @@ class TicketTypePolicy
 
     public function create(User $user): Response
     {
-        return $user->role === UserRole::ADMIN
+        return $user->role->hasAdminAccess()
             ? Response::allow()
             : Response::deny('Only administrators can create ticket types.');
     }
 
     public function update(User $user, TicketType $ticketType): Response
     {
-        if ($user->role !== UserRole::ADMIN) {
+        if (! $user->role->hasAdminAccess()) {
             return Response::deny('Only administrators can update ticket types.');
         }
 
@@ -51,7 +50,7 @@ class TicketTypePolicy
 
     public function delete(User $user, TicketType $ticketType): bool|Response
     {
-        if ($user->role !== UserRole::ADMIN) {
+        if (! $user->role->hasAdminAccess()) {
             return false;
         }
 

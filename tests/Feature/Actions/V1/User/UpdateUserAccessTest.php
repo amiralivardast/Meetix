@@ -2,14 +2,14 @@
 
 namespace Tests\Feature\Actions\V1\User;
 
-use App\Actions\V1\User\UpdateUserAccess;
 use App\Actions\V1\User\RecordUserAccessAudit;
 use App\Actions\V1\User\RejectPendingOrganizerRequestsAfterRoleChange;
+use App\Actions\V1\User\UpdateUserAccess;
 use App\Enums\OrganizerRequestStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
-use App\Models\User;
 use App\Models\OrganizerRequest;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -165,7 +165,7 @@ class UpdateUserAccessTest extends TestCase
             'role' => UserRole::CUSTOMER,
             'status' => UserStatus::SUSPENDED,
         ]);
-        $actor = $this->admin();
+        $actor = User::factory()->create(['role' => UserRole::PLATFORM_OWNER]);
 
         try {
             app(UpdateUserAccess::class)->execute($actor, $user, [

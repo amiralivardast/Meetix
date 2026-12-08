@@ -11,7 +11,7 @@ class OrganizerRequestPolicyTest extends PolicyTestCase
     {
         foreach (UserRole::cases() as $role) {
             $user = $this->makePolicyUser($role);
-            $expected = $role === UserRole::ADMIN;
+            $expected = $role->hasAdminAccess();
 
             $this->assertSame($expected, $user->can('viewAll', OrganizerRequest::class));
             $this->assertSame($expected, $user->can('approveAny', OrganizerRequest::class));

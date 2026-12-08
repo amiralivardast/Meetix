@@ -5,6 +5,7 @@ namespace Tests\Feature\Api\V1\Event;
 use App\Enums\EventStatus;
 use App\Enums\EventSubmissionStatus;
 use App\Enums\EventSubmissionType;
+use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\Booking;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -55,6 +56,51 @@ class DeleteEventTest extends EventTestCase
         $this->assertModelExists($event->fresh());
         $this->assertModelExists($ticket);
         $this->assertModelExists($booking);
+    }
+
+    public function test_cancellation_revokes_active_tickets_but_preserves_used_tickets_and_bookings(): void
+    {
+        $event = $this->makeEvent();
+        $ticketType = $this->makeTicketType($event);
+        $customer = $this->makeUser(UserRole::CUSTOMER);
+        $booking = new Booking;
+        $booking->user_id = $customer->id;
+        $booking->event_id = $event->id;
+        $booking->booking_number = 'CANCEL-TICKETS-'.$event->id;
+        $booking->total_amount = 2000;
+        $booking->status = 'confirmed';
+        $booking->save();
+        $item = $booking->items()->create([
+            'ticket_type_id' => $ticketType->id,
+            'quantity' => 2,
+            'unit_price' => $ticketType->price,
+            'subtotal' => $ticketType->price * 2,
+        ]);
+        $activeTicket = $item->tickets()->make([
+            'attendee_name' => $customer->name,
+            'attendee_email' => $customer->email,
+        ]);
+        $activeTicket->forceFill([
+            'ticket_code' => 'ACTIVE-TICKET-'.$event->id,
+            'status' => TicketStatus::ACTIVE,
+        ])->save();
+        $usedTicket = $item->tickets()->make([
+            'attendee_name' => $customer->name,
+            'attendee_email' => $customer->email,
+        ]);
+        $usedTicket->forceFill([
+            'ticket_code' => 'USED-TICKET-'.$event->id,
+            'status' => TicketStatus::USED,
+            'checked_in_at' => now()->subMinute(),
+        ])->save();
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->deleteJson("/api/v1/events/{$event->slug}")->assertOk();
+
+        $this->assertSame(TicketStatus::CANCELLED, $activeTicket->fresh()->status);
+        $this->assertSame(TicketStatus::USED, $usedTicket->fresh()->status);
+        $this->assertModelExists($booking->fresh());
+        $this->assertDatabaseCount('tickets', 2);
     }
 
     public function test_cancellation_preserves_event_submission_history(): void

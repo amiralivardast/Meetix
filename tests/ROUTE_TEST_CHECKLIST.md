@@ -1,5 +1,16 @@
 # چک‌لیست تست روت‌های API
 
+## Platform Owner و مدیریت دسترسی کاربران
+
+- [x] `PATCH /api/v1/admin/users/{user}` — [UpdateAdminUserTest.php](Feature/Api/V1/AdminUser/UpdateAdminUserTest.php)
+  - ادمین عادی نمی‌تواند نقش ادمین یا Platform Owner بدهد یا حساب‌های مدیریتی را تغییر دهد.
+  - Platform Owner می‌تواند کاربر را ادمین کند و Platform Owner دیگری را مدیریت کند؛ تغییر حساب خودش ممنوع است.
+  - تغییر نقش، ابطال توکن‌ها، ثبت تاریخچه و رد درخواست برگزارکنندگیِ ناسازگار بررسی می‌شوند.
+- [x] دسترسی Platform Owner در Policyها — [تست‌های Policy](Feature/Policies)
+  - Platform Owner در دسترسی‌های ادمین مجاز است؛ دسترسی‌های ویژه‌ی مشتری/برگزارکننده همچنان بر اساس نقش خودشان کنترل می‌شوند.
+- [x] ایجاد حساب اولیه — [DatabaseSeederTest.php](Feature/Database/Seeders/DatabaseSeederTest.php)
+  - Seeder حساب فعال Platform Owner را با اجرای تکراری فقط یک‌بار ایجاد می‌کند.
+
 این فایل روت‌های API را بر اساس حوزه‌ی کاربرد مرتب می‌کند. موارد تیک‌خورده تست دارند و طبق گزارش اخیر، تست‌ها با موفقیت اجرا شده‌اند.
 
 ## فهرست

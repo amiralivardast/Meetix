@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Api\V1\OrganizerRequest;
 
+use App\Actions\V1\User\RecordUserAccessAudit;
 use App\Enums\OrganizerRequestStatus;
 use App\Enums\UserRole;
-use App\Actions\V1\User\RecordUserAccessAudit;
 use App\Models\UserAccessAudit;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -80,6 +80,7 @@ class ApproveOrganizerRequestTest extends OrganizerRequestTestCase
         return [
             'already organizer' => [UserRole::ORGANIZER],
             'promoted to admin' => [UserRole::ADMIN],
+            'promoted to platform owner' => [UserRole::PLATFORM_OWNER],
         ];
     }
 

@@ -4,8 +4,8 @@ namespace App\Http\Requests\Api\V1\User;
 
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateUserRequest extends FormRequest
@@ -37,13 +37,20 @@ class UpdateUserRequest extends FormRequest
             $status = $this->input('status', $target?->status?->value);
 
             if (
-                $role === UserRole::ADMIN->value
+                in_array($role, [UserRole::ADMIN->value, UserRole::PLATFORM_OWNER->value], true)
                 && $status === UserStatus::SUSPENDED->value
             ) {
                 $validator->errors()->add(
                     'status',
                     'An administrator account must remain active.'
                 );
+            }
+
+            if (
+                in_array($role, [UserRole::ADMIN->value, UserRole::PLATFORM_OWNER->value], true) &&
+                $this->user()?->role !== UserRole::PLATFORM_OWNER
+            ) {
+                $validator->errors()->add('role', 'Only a platform owner can assign administrator access.');
             }
         });
     }

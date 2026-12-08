@@ -11,7 +11,7 @@ class EventSubmissionPolicyTest extends PolicyTestCase
     {
         foreach (UserRole::cases() as $role) {
             $user = $this->makePolicyUser($role);
-            $expected = $role === UserRole::ADMIN;
+            $expected = $role->hasAdminAccess();
 
             $this->assertSame($expected, $user->can('viewAny', EventSubmission::class));
             $this->assertSame($expected, $user->can('approveAny', EventSubmission::class));
@@ -23,7 +23,7 @@ class EventSubmissionPolicyTest extends PolicyTestCase
     {
         foreach (UserRole::cases() as $role) {
             $this->assertSame(
-                in_array($role, [UserRole::ORGANIZER, UserRole::ADMIN], true),
+                in_array($role, [UserRole::ORGANIZER, UserRole::ADMIN, UserRole::PLATFORM_OWNER], true),
                 $this->makePolicyUser($role)->can('viewOwn', EventSubmission::class)
             );
         }

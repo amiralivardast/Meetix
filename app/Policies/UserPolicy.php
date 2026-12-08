@@ -18,38 +18,41 @@ class UserPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->role === UserRole::ADMIN;
+        return $user->role->hasAdminAccess();
     }
 
     public function view(User $user, User $targetUser): bool
     {
-        return $user->role === UserRole::ADMIN
+        return $user->role->hasAdminAccess()
             || $user->id === $targetUser->id;
     }
 
     public function update(User $user, User $targetUser): bool
     {
         return $user->id === $targetUser->id
-            || ($user->role === UserRole::ADMIN
-                && $targetUser->role !== UserRole::ADMIN);
+            || ($user->role->hasAdminAccess()
+                && ($targetUser->role !== UserRole::PLATFORM_OWNER || $user->role === UserRole::PLATFORM_OWNER)
+                && ($targetUser->role !== UserRole::ADMIN || $user->role === UserRole::PLATFORM_OWNER));
     }
 
     public function adminView(User $user, User $targetUser): bool
     {
-        return $user->role === UserRole::ADMIN;
+        return $user->role->hasAdminAccess();
     }
 
     public function adminUpdate(User $user, User $targetUser): bool
     {
-        return $user->role === UserRole::ADMIN
-            && $targetUser->role !== UserRole::ADMIN
+        return $user->role->hasAdminAccess()
+            && ($targetUser->role !== UserRole::PLATFORM_OWNER || $user->role === UserRole::PLATFORM_OWNER)
+            && ($targetUser->role !== UserRole::ADMIN || $user->role === UserRole::PLATFORM_OWNER)
             && $user->id !== $targetUser->id;
     }
 
     public function delete(User $user, User $targetUser): bool
     {
-        return $user->role === UserRole::ADMIN
-            && $targetUser->role !== UserRole::ADMIN
+        return $user->role->hasAdminAccess()
+            && ($targetUser->role !== UserRole::PLATFORM_OWNER || $user->role === UserRole::PLATFORM_OWNER)
+            && ($targetUser->role !== UserRole::ADMIN || $user->role === UserRole::PLATFORM_OWNER)
             && $user->id !== $targetUser->id;
     }
 }
