@@ -8,6 +8,7 @@ use App\Enums\EventSubmissionType;
 use App\Models\Event;
 use App\Models\EventSubmission;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -41,6 +42,10 @@ class ReviewEvent
                 ->lockForUpdate()
                 ->findOrFail($submission->id);
 
+            if ($approved && $submission->submitted_by === $admin->id) {
+                throw new AuthorizationException('You cannot approve your own event submission.');
+            }
+
             if ($submission->status === EventSubmissionStatus::CANCELLED) {
                 throw ValidationException::withMessages([
                     'submission' => ['This submission was cancelled with its event.'],
@@ -62,6 +67,12 @@ class ReviewEvent
             if ($approved && $event->status === EventStatus::COMPLETED) {
                 throw ValidationException::withMessages([
                     'event' => ['A completed event cannot be updated.'],
+                ]);
+            }
+
+            if ($approved && $event->start_at->lessThanOrEqualTo(now())) {
+                throw ValidationException::withMessages([
+                    'event' => ['An event cannot be approved after it has started.'],
                 ]);
             }
 

@@ -13,8 +13,20 @@ class Booking extends Model
     use HasFactory;
 
     protected $fillable = [
+        'user_id',
+        'event_id',
         'booking_number',
+        'total_amount',
+        'status',
+        'expires_at',
+        'confirmed_at',
+        'cancelled_at',
     ];
+
+    public function getRouteKeyName(): string
+    {
+        return 'booking_number';
+    }
 
     protected function casts(): array
     {

@@ -1,162 +1,247 @@
 # چک‌لیست تست روت‌های API
 
-روت‌ها بر اساس بخش‌های پروژه گروه‌بندی شده‌اند. روت‌های تیک‌خورده تست فیچر مستقل دارند و در اجرای تست‌ها بررسی شده‌اند.
+این فایل روت‌های API را بر اساس حوزه‌ی کاربرد مرتب می‌کند. موارد تیک‌خورده تست دارند و طبق گزارش اخیر، تست‌ها با موفقیت اجرا شده‌اند.
+
+## فهرست
+
+- [احراز هویت](#احراز-هویت)
+- [درخواست برگزارکنندگی](#درخواست-برگزارکنندگی)
+- [رویدادها](#رویدادها)
+- [درخواست‌های بررسی رویداد](#درخواستهای-بررسی-رویداد)
+- [دسته‌بندی‌ها](#دستهبندیها)
+- [انواع بلیت](#انواع-بلیت)
+- [علاقه‌مندی‌ها](#علاقهمندیها)
+- [رزروها](#رزروها)
+- [مدیریت کاربران](#مدیریت-کاربران)
+- [تاریخچه‌ی دسترسی کاربران](#تاریخچهی-دسترسی-کاربران)
+- [کارهای زمان‌بندی‌شده و تست‌های اجزا](#کارهای-زمانبندیشده-و-تستهای-اجزا)
 
 ## احراز هویت
 
 - [x] `POST /api/v1/register` — [RegisterTest.php](Feature/Api/V1/Auth/RegisterTest.php)
-  - ثبت‌نام موفق، نقش و وضعیت اولیه، هش رمز و ساخت توکن
-  - نام، ایمیل و رمز عبور: ورودی غایب یا نامعتبر، محدودیت طول و تأیید رمز
+  - ثبت‌نام، نقش و وضعیت اولیه، هش رمز و ساخت توکن
+  - اعتبارسنجی نام، ایمیل، رمز عبور و تأیید رمز
   - ایمیل تکراری و اطمینان از نساختن کاربر یا توکن برای ورودی نامعتبر
 
 - [x] `POST /api/v1/login` — [LoginTest.php](Feature/Api/V1/Auth/LoginTest.php)
   - ورود موفق و استفاده از توکن دریافتی
-  - ایمیل یا رمز غایب و ایمیل نامعتبر
-  - ایمیل ناشناخته، رمز اشتباه و حساب تعلیق‌شده
+  - ورودی غایب یا نامعتبر، ایمیل ناشناخته، رمز اشتباه و حساب تعلیق‌شده
 
 - [x] `GET /api/v1/me` — [MeTest.php](Feature/Api/V1/Auth/MeTest.php)
-  - نبودن، نامعتبر بودن، باطل‌شدن و منقضی‌شدن توکن
-  - پروفایل متناظر با توکن برای نقش‌های مختلف و مخفی‌ماندن فیلدهای حساس
-  - منع دسترسی حساب تعلیق‌شده
+  - توکن نامعتبر، باطل‌شده یا منقضی‌شده و درخواست بدون توکن
+  - اطلاعات متناسب با نقش و مخفی‌ماندن فیلدهای حساس
+  - جلوگیری از دسترسی حساب تعلیق‌شده و باطل‌کردن توکن‌های آن
 
 - [x] `POST /api/v1/logout` — [LogoutTest.php](Feature/Api/V1/Auth/LogoutTest.php)
   - نیاز به توکن معتبر و باطل‌شدن توکن جاری
   - باقی‌ماندن توکن‌های دیگر همان کاربر
 
+- [x] روت‌های عمومی با توکن حساب تعلیق‌شده — [SuspendedTokenPublicRoutesTest.php](Feature/Api/V1/Auth/SuspendedTokenPublicRoutesTest.php)
+  - رد توکن حساب تعلیق‌شده و حفظ رفتار درخواست مهمان و توکن فعال
+
 ## درخواست برگزارکنندگی
 
-شناسه‌ی مسیر هر درخواست ULID است؛ `id` عددی در پاسخ حفظ شده و `ulid` هم برای ساخت URL برگردانده می‌شود.
+شناسه‌ی عمومی درخواست در URL از نوع ULID است.
 
 - [x] `POST /api/v1/organizer-requests` — [StoreOrganizerRequestTest.php](Feature/Api/V1/OrganizerRequest/StoreOrganizerRequestTest.php)
   - دسترسی مشتری و منع مهمان، برگزارکننده و ادمین
-  - اعتبارسنجی پیام، جلوگیری از درخواست تکراری در انتظار و امکان ارسال دوباره پس از رد یا لغو
-  - ثبت وضعیت اولیه و بازگرداندن اطلاعات مالک
+  - اعتبارسنجی پیام، جلوگیری از درخواست تکراری در انتظار و ارسال دوباره پس از رد یا لغو
 
 - [x] `GET /api/v1/organizer-requests` — [IndexOrganizerRequestsTest.php](Feature/Api/V1/OrganizerRequest/IndexOrganizerRequestsTest.php)
-  - مشاهده‌ی درخواست‌های خود توسط مشتری و برگزارکننده، و مشاهده‌ی همه‌ی درخواست‌ها توسط ادمین
-  - اولویت وضعیت در انتظار، قراردادن لغوشده‌ها در انتها و صفحه‌بندی
-  - بازگرداندن اطلاعات مالک و بازبین
+  - فهرست شخصی مشتری و برگزارکننده و فهرست کامل ادمین
+  - اولویت درخواست‌های در انتظار، صفحه‌بندی و اطلاعات مالک و بازبین
 
 - [x] `GET /api/v1/organizer-requests/{organizerRequest}` — [ShowOrganizerRequestTest.php](Feature/Api/V1/OrganizerRequest/ShowOrganizerRequestTest.php)
   - مشاهده‌ی درخواست خود و دسترسی ادمین به درخواست دیگران
-  - منع مشاهده‌ی درخواست دیگران و یکسان‌بودن پاسخ درخواست غیرمجاز و ناموجود برای غیرادمین
-  - نمایش اطلاعات مالک و بازبین
+  - منع دسترسی به درخواست دیگران و پاسخ یکسان درخواست ناموجود و غیرمجاز برای غیرادمین
 
 - [x] `PATCH /api/v1/organizer-requests/{organizerRequest}/approve` — [ApproveOrganizerRequestTest.php](Feature/Api/V1/OrganizerRequest/ApproveOrganizerRequestTest.php)
-  - فقط ادمین و فقط درخواست در انتظار
-  - ثبت بازبین و زمان بررسی، ارتقای نقش صاحب درخواست و منع بررسی دوباره
+  - فقط ادمین و فقط درخواست در انتظار؛ ثبت بازبین و زمان بررسی
+  - ارتقای نقش صاحب درخواست و جلوگیری از بررسی دوباره یا تغییر حساب غیرمجاز
 
 - [x] `PATCH /api/v1/organizer-requests/{organizerRequest}/reject` — [RejectOrganizerRequestTest.php](Feature/Api/V1/OrganizerRequest/RejectOrganizerRequestTest.php)
-  - فقط ادمین و فقط درخواست در انتظار
-  - بررسی متن خطای اختصاصی برای غیرادمین، حتی هنگام ورودی نامعتبر
-  - اعتبارسنجی دلیل رد، ثبت بازبین و دلیل، و ثابت‌ماندن نقش صاحب درخواست
+  - مجوز ادمین، اعتبارسنجی دلیل رد و پیام منع دسترسی
+  - ثبت بازبین و دلیل رد و ثابت‌ماندن نقش صاحب درخواست
 
 - [x] `DELETE /api/v1/organizer-requests/{organizerRequest}` — [CancelOrganizerRequestTest.php](Feature/Api/V1/OrganizerRequest/CancelOrganizerRequestTest.php)
-  - مشتری فقط درخواست در انتظار خودش را لغو می‌کند؛ رکورد حذف نمی‌شود
-  - درخواست غیرمنتظر با خطای `422` و پیام مشخص رد می‌شود
-  - نقش‌های دیگر و درخواست‌های متعلق به دیگران یا ناموجود دسترسی ندارند
+  - لغو درخواست در انتظار توسط صاحب آن؛ رکورد حذف نمی‌شود
+  - منع لغو درخواست نهایی، متعلق به دیگری یا ناموجود
 
 ## رویدادها
 
-پارامتر `{event}` در روت‌های دارای رویداد با `slug` شناسایی می‌شود؛ `id` همچنان در روابط داخلی و پاسخ‌ها استفاده می‌شود.
+پارامتر `{event}` با `slug` شناسایی می‌شود.
 
 - [x] `GET /api/v1/events` — [IndexEventsTest.php](Feature/Api/V1/Event/IndexEventsTest.php)
-  - عمومی برای مهمان و همه‌ی نقش‌ها؛ فقط رویداد منتشرشده با حداقل یک نوع بلیت فعال، فیلترها و صفحه‌بندی
+  - دسترسی عمومی؛ نمایش رویداد منتشرشده با نوع بلیت فعال، فیلترها و صفحه‌بندی
 
 - [x] `GET /api/v1/events/{event}` — [ShowEventTest.php](Feature/Api/V1/Event/ShowEventTest.php)
-  - مشاهده‌ی عمومی رویداد منتشرشده و بلیت‌های فعال؛ مالک و ادمین رویدادهای غیرعمومی و بلیت‌های غیرفعال را می‌بینند؛ رویداد غیرقابل‌دسترسی و ناموجود هر دو `404`
+  - نمایش عمومی رویداد منتشرشده و دسترسی مالک و ادمین به رویداد غیرعمومی
+  - پنهان‌بودن رویداد غیرقابل‌دسترسی با `404` و نمایش انواع بلیت متناسب با مجوز
 
 - [x] `POST /api/v1/events` — [StoreEventTest.php](Feature/Api/V1/Event/StoreEventTest.php)
-  - برگزارکننده رویداد و snapshot درخواست بررسی در وضعیت انتظار می‌سازد؛ ادمین رویداد را مستقیم منتشر و انواع بلیت را ذخیره می‌کند؛ مشتری و مهمان منع می‌شوند؛ اعتبارسنجی دسته‌بندی، زمان‌ها و انواع بلیت
+  - ساخت مستقیم رویداد توسط ادمین و ثبت درخواست بررسی توسط برگزارکننده
+  - مجوزها و اعتبارسنجی دسته‌بندی، زمان‌ها و انواع بلیت
 
 - [x] `PUT /api/v1/events/{event}` — [ReplaceEventTest.php](Feature/Api/V1/Event/ReplaceEventTest.php)
-  - ادمین رویداد و فهرست انواع بلیت را جایگزین می‌کند؛ برگزارکننده‌ی مالک تغییر را برای بررسی می‌فرستد؛ مالکیت نوع بلیت و ظرفیت رزروشده بررسی می‌شوند
+  - جایگزینی رویداد و انواع بلیت توسط ادمین؛ ارسال تغییرات مالک برای بررسی
+  - اعتبارسنجی مالکیت نوع بلیت و ظرفیت رزروشده
 
 - [x] `PATCH /api/v1/events/{event}` — [UpdateEventTest.php](Feature/Api/V1/Event/UpdateEventTest.php)
-  - ادمین مستقیم ویرایش می‌کند؛ برگزارکننده‌ی مالک برای رویداد منتشرشده درخواست بررسی ثبت می‌کند و پیش‌نویس در انتظار را به‌روزرسانی می‌کند؛ هیچ نقشی رویداد لغوشده یا تکمیل‌شده را ویرایش نمی‌کند
+  - ویرایش مستقیم ادمین و ثبت یا به‌روزرسانی درخواست برگزارکننده‌ی مالک
+  - جلوگیری از ویرایش رویداد لغوشده یا تکمیل‌شده
 
 - [x] `DELETE /api/v1/events/{event}` — [DeleteEventTest.php](Feature/Api/V1/Event/DeleteEventTest.php)
-  - این روت رویداد را حذف نمی‌کند و فقط وضعیتش را `cancelled` می‌کند؛ درخواست‌های بررسیِ در انتظار نیز `cancelled` می‌شوند؛ رزروها، سابقه‌ی بررسی و انواع بلیت باقی می‌مانند؛ رویداد تکمیل‌شده لغو نمی‌شود
+  - لغو وضعیت رویداد به‌جای حذف رکورد
+  - لغو درخواست‌های بررسی و رزروهای در انتظار، آزادشدن ظرفیت و جلوگیری از لغو پس از شروع یا پس از تکمیل
 
 - [x] `GET /api/v1/my-events` — [MyEventsTest.php](Feature/Api/V1/Event/MyEventsTest.php)
-  - برگزارکننده و ادمین فقط رویدادهای متعلق به خودشان را می‌بینند؛ فیلتر وضعیت؛ مشتری `403` و مهمان `401`
+  - فهرست رویدادهای خود برگزارکننده یا ادمین، فیلتر وضعیت و مجوز نقش‌ها
 
 - [x] `GET /api/v1/admin/events` — [AdminIndexEventsTest.php](Feature/Api/V1/Event/AdminIndexEventsTest.php)
-  - فقط ادمین؛ فهرست همه‌ی وضعیت‌ها، فیلتر و صفحه‌بندی؛ نمایش اطلاعات فعلی رویداد و snapshot درخواستِ در انتظار در بخش جداگانه، بدون واردکردن درخواست‌های لغوشده به‌عنوان درخواست باز
+  - دسترسی ادمین، فیلتر و صفحه‌بندی وضعیت‌های رویداد
+  - نمایش اطلاعات جاری رویداد و snapshot درخواست بررسیِ در انتظار
 
-## درخواست‌های رویداد
+## درخواست‌های بررسی رویداد
 
-شناسه‌ی مسیر هر درخواست بررسی ULID است؛ `id` عددی در پاسخ حفظ شده و `ulid` هم برای ساخت URL برگردانده می‌شود.
+شناسه‌ی عمومی درخواست در URL از نوع ULID است.
 
 - [x] `GET /api/v1/my-event-submissions` — [MyEventSubmissionsTest.php](Feature/Api/V1/EventSubmission/MyEventSubmissionsTest.php)
-  - برای همه‌ی نقش‌های واردشده فقط درخواست‌های خودشان؛ اطلاعات بازبین، وضعیت‌های نهایی، زمان لغو و صفحه‌بندی؛ مشتری در جریان عادی پروژه درخواستی ندارد و فهرستش خالی است
+  - فهرست شخصی، وضعیت‌ها، زمان لغو، اطلاعات بازبین و صفحه‌بندی
 
 - [x] `GET /api/v1/admin/event-submissions` — [AdminIndexEventSubmissionsTest.php](Feature/Api/V1/EventSubmission/AdminIndexEventSubmissionsTest.php)
-  - فقط ادمین؛ فیلتر وضعیت و نوع، جست‌وجو در شناسه، عنوان جاری یا پیشنهادی، مکان، نام و ایمیل ارسال‌کننده؛ همه‌ی وضعیت‌ها با درخواست‌های در انتظار در اولویت و صفحه‌بندی
+  - فقط ادمین؛ فیلتر وضعیت و نوع، جست‌وجو در شناسه و اطلاعات رویداد و ارسال‌کننده
+  - اولویت درخواست‌های در انتظار و صفحه‌بندی
 
 - [x] `GET /api/v1/event-submissions/{eventSubmission}` — [ShowEventSubmissionTest.php](Feature/Api/V1/EventSubmission/ShowEventSubmissionTest.php)
-  - ادمین همه‌ی درخواست‌ها را می‌بیند؛ کاربر عادی فقط درخواست خودش را؛ درخواست ناموجود و متعلق به دیگری برای غیرادمین هر دو `404` یکسان می‌دهند
+  - ادمین همه‌ی درخواست‌ها و کاربر فقط درخواست خودش را می‌بیند
+  - درخواست غیرخودی و ناموجود برای غیرادمین هر دو `404` می‌دهند
 
 - [x] `PATCH /api/v1/admin/event-submissions/{eventSubmission}/approve` — [ApproveEventSubmissionTest.php](Feature/Api/V1/EventSubmission/ApproveEventSubmissionTest.php)
-  - فقط ادمین و فقط درخواست در انتظار؛ اعمال snapshot ساخت یا ویرایش روی رویداد و انواع بلیت؛ ثبت بازبین و زمان؛ جلوگیری از تأیید ظرفیت کمتر از رزروشده و تأیید دوباره
+  - اعمال snapshot ساخت یا ویرایش و ثبت بازبین و زمان بررسی
+  - جلوگیری از تأیید درخواست خود ادمین، تأیید پس از `start_at`، تأیید دوباره و کاهش ظرفیت از مقدار رزروشده
 
 - [x] `PATCH /api/v1/admin/event-submissions/{eventSubmission}/reject` — [RejectEventSubmissionTest.php](Feature/Api/V1/EventSubmission/RejectEventSubmissionTest.php)
-  - فقط ادمین با پیام اختصاصی منع دسترسی و فقط درخواست در انتظار؛ اعتبارسنجی دلیل رد؛ رد درخواست ساخت، بی‌تغییرماندن داده‌ی زنده برای درخواست ویرایش، ثبت بازبین و دلیل و منع رد دوباره یا رد درخواست لغوشده
+  - مجوز ادمین، اعتبارسنجی دلیل رد و ثبت بازبین
+  - رد درخواست ساخت یا ویرایش، جلوگیری از رد دوباره و رد درخواست لغوشده
 
 ## دسته‌بندی‌ها
 
-پارامتر `{category}` در روت‌های دارای دسته‌بندی با `slug` شناسایی می‌شود؛ `id` دیتابیس و روابط داخلی بدون تغییر باقی می‌مانند.
+پارامتر `{category}` با `slug` شناسایی می‌شود.
 
 - [x] `GET /api/v1/categories` — [IndexCategoriesTest.php](Feature/Api/V1/Category/IndexCategoriesTest.php)
-  - دسترسی مهمان و نقش‌ها، نمایش دسته‌بندی فعال، فیلتر و صفحه‌بندی
+  - دسترسی عمومی، نمایش دسته‌بندی فعال، فیلتر و صفحه‌بندی
 
 - [x] `GET /api/v1/categories/{category}` — [ShowCategoryTest.php](Feature/Api/V1/Category/ShowCategoryTest.php)
-  - نمایش دسته‌بندی فعال برای همه و دسته‌بندی غیرفعال فقط برای ادمین؛ شناسه‌ی ناموجود پاسخ `404` می‌دهد
+  - نمایش دسته‌بندی فعال برای همه و غیرفعال فقط برای ادمین؛ مورد ناموجود `404`
 
 - [x] `POST /api/v1/categories` — [StoreCategoryTest.php](Feature/Api/V1/Category/StoreCategoryTest.php)
-  - فقط ادمین با پیام اختصاصی منع دسترسی، اعتبارسنجی نام و فیلدهای اختیاری، یکتایی و تولید شناسه‌ی متنی امن
+  - فقط ادمین؛ اعتبارسنجی فیلدها، یکتایی و تولید slug
 
 - [x] `PATCH /api/v1/categories/{category}` — [UpdateCategoryTest.php](Feature/Api/V1/Category/UpdateCategoryTest.php)
-  - فقط ادمین با پیام اختصاصی منع دسترسی، ویرایش جزئی، یکتایی و اعتبارسنجی پیام‌ها
-  - جلوگیری از غیرفعال‌کردن دسته‌بندی دارای رویداد برای مقدارهای `false`، `0` و `"0"`
+  - فقط ادمین؛ ویرایش جزئی، یکتایی و اعتبارسنجی ورودی
+  - جلوگیری از غیرفعال‌کردن دسته‌بندی دارای رویداد برای `false`، `0` و `"0"`
 
 - [x] `DELETE /api/v1/categories/{category}` — [DeleteCategoryTest.php](Feature/Api/V1/Category/DeleteCategoryTest.php)
-  - فقط ادمین؛ حذف موفق برای دسته‌بندی بدون رویداد و جلوگیری از حذف دسته‌بندی مرتبط با رویداد
+  - حذف دسته‌بندی بدون رویداد و جلوگیری از حذف دسته‌بندی مرتبط با رویداد
 
 ## انواع بلیت
 
-در روت‌های تو‌در‌توی رویداد و نوع بلیت، پارامتر `{event}` با `slug` شناسایی می‌شود.
-پارامتر مستقل `{ticketType}` در مسیرهای نمایش، ویرایش و حذف با ULID شناسایی می‌شود؛ `id` عددی در پاسخ حفظ شده و `ulid` نیز برگردانده می‌شود.
+`{event}` با `slug` و `{ticketType}` با ULID شناسایی می‌شوند.
 
 - [x] `GET /api/v1/events/{event}/ticket-types` — [IndexTicketTypesTest.php](Feature/Api/V1/TicketType/IndexTicketTypesTest.php)
-  - دسترسی عمومی به رویداد منتشرشده، پنهان‌بودن رویداد منتشرنشده با `404` و پیام یکسان با رویداد ناموجود، پنهان‌بودن بلیت غیرفعال از کاربران عادی، دسترسی مالک و ادمین و صفحه‌بندی
+  - دسترسی عمومی و نقش مالک یا ادمین؛ پنهان‌بودن رویداد منتشرنشده و بلیت غیرفعال
+  - صفحه‌بندی
 
 - [x] `GET /api/v1/ticket-types/{ticketType}` — [ShowTicketTypeTest.php](Feature/Api/V1/TicketType/ShowTicketTypeTest.php)
-  - دسترسی نقش‌ها، پنهان‌بودن بلیت رویداد منتشرنشده با `404` و پیام یکسان با بلیت ناموجود، بلیت غیرفعال، پاسخ منابع و محاسبه‌ی ظرفیت قابل فروش و وضعیت تکمیل
+  - مجوز نقش‌ها، پنهان‌بودن رویداد غیرعمومی و بلیت غیرفعال
+  - ظرفیت قابل‌فروش، وضعیت تکمیل و پاسخ ریسورس
 
 - [x] `POST /api/v1/events/{event}/ticket-types` — [StoreTicketTypeTest.php](Feature/Api/V1/TicketType/StoreTicketTypeTest.php)
-  - فقط ادمین با پیام اختصاصی منع دسترسی، اعتبارسنجی فیلدهای ضروری و اختیاری، تاریخ فروش، یکتایی نام در محدوده‌ی رویداد، جلوگیری از تغییر رویداد از ورودی و رویداد ناموجود
+  - فقط ادمین؛ اعتبارسنجی فیلدها، بازه‌ی فروش و یکتایی نام در رویداد
+  - جلوگیری از تغییر رویداد از ورودی و رسیدگی به رویداد ناموجود
 
 - [x] `PATCH /api/v1/ticket-types/{ticketType}` — [UpdateTicketTypeTest.php](Feature/Api/V1/TicketType/UpdateTicketTypeTest.php)
-  - فقط ادمین با پیام اختصاصی منع دسترسی، ویرایش جزئی، اعتبارسنجی تاریخ‌های نامعتبر و مقایسه‌ی بازه‌ی فروش، یکتایی نام، ظرفیت رزروشده و جلوگیری از تغییر رویداد از ورودی
+  - فقط ادمین؛ اعتبارسنجی تاریخ، بازه‌ی فروش، یکتایی نام و ظرفیت رزروشده
+  - جلوگیری از تغییر رویداد از ورودی
 
 - [x] `DELETE /api/v1/ticket-types/{ticketType}` — [DeleteTicketTypeTest.php](Feature/Api/V1/TicketType/DeleteTicketTypeTest.php)
-  - فقط ادمین، جلوگیری از حذف بلیت دارای رزرو و پاسخ حذف موفق
+  - فقط ادمین؛ جلوگیری از حذف نوع بلیت رزروشده و حذف موفق نوع بدون رزرو
 
-## علاقه‌مندی رویدادها
+## علاقه‌مندی‌ها
 
-- [ ] `GET /api/v1/my-favorites` — [ManageEventFavoritesTest.php](Feature/Api/V1/Favorite/ManageEventFavoritesTest.php)
+- [x] `GET /api/v1/my-favorites` — [ManageEventFavoritesTest.php](Feature/Api/V1/Favorite/ManageEventFavoritesTest.php)
   - نمایش علاقه‌مندی‌های همان کاربر، صفحه‌بندی و پنهان‌ماندن رویدادهای غیرعمومی
 
-- [ ] `POST /api/v1/events/{event}/favorite` — [ManageEventFavoritesTest.php](Feature/Api/V1/Favorite/ManageEventFavoritesTest.php)
-  - احراز هویت، دسترسی نقش‌ها، فقط رویداد عمومی با نوع بلیت فعال، افزودن تکراری بدون رکورد تکراری
+- [x] `POST /api/v1/events/{event}/favorite` — [ManageEventFavoritesTest.php](Feature/Api/V1/Favorite/ManageEventFavoritesTest.php)
+  - نیاز به ورود، نقش‌های مجاز، رویداد عمومی با نوع بلیت فعال و افزودن تکراری به‌شکل idempotent
 
-- [ ] `DELETE /api/v1/events/{event}/favorite` — [ManageEventFavoritesTest.php](Feature/Api/V1/Favorite/ManageEventFavoritesTest.php)
+- [x] `DELETE /api/v1/events/{event}/favorite` — [ManageEventFavoritesTest.php](Feature/Api/V1/Favorite/ManageEventFavoritesTest.php)
   - حذف علاقه‌مندی خود کاربر، منع حذف علاقه‌مندی دیگران و امکان حذف پس از لغو رویداد
 
-## آزمون‌های معماری و اجزای استخراج‌شده
+## رزروها
 
-- [x] تولید شناسه‌ی یکتای دسته‌بندی و رویداد
+شناسه‌ی عمومی رزرو `booking_number` است؛ پاسخ روت رزرو شناسه‌ی عددی اصلی رزرو را برنمی‌گرداند.
+
+- [x] `POST /api/v1/events/{event}/bookings` — [StoreBookingTest.php](Feature/Api/V1/Booking/StoreBookingTest.php)
+  - فقط مشتری؛ بازه‌ی فروش، وضعیت رویداد، ظرفیت، نوع بلیت و ورودی نامعتبر
+  - حداکثر یک رزرو `pending` برای هر مشتری در هر رویداد؛ رزرو در رویدادهای دیگر و چند رزرو `confirmed` مجازند
+  - رزرو لغوشده یا منقضی‌شده مانع رزرو تازه نیست؛ انقضای رسیده پیش از رزرو جدید اعمال می‌شود
+  - ریت‌لیمیت ۱۰ درخواست در دقیقه برای هر مشتری و جلوگیری از ثبت رزرو تکراری یا oversell
+
+- [x] `GET /api/v1/events/{event}/bookings` — [EventBookingsTest.php](Feature/Api/V1/Booking/EventBookingsTest.php)
+  - دسترسی مالک رویداد و ادمین؛ اطلاعات مشتری، منع مشتری و برگزارکننده‌ی نامرتبط، مهمان `401`
+
+- [x] `GET /api/v1/my-bookings` — [MyBookingsTest.php](Feature/Api/V1/Booking/MyBookingsTest.php)
+  - فهرست صفحه‌بندی‌شده‌ی رزروهای خود مشتری، فهرست خالی و انقضای رزروهای گذشته
+
+- [x] `GET /api/v1/bookings/{booking}` — [ShowBookingTest.php](Feature/Api/V1/Booking/ShowBookingTest.php)
+  - دسترسی مشتریِ مالک، برگزارکننده‌ی مالک رویداد و ادمین
+  - منع مشتری یا برگزارکننده‌ی دیگر، پاسخ `404` برای شماره‌ی ناموجود و اعمال انقضا
+
+- [x] `PATCH /api/v1/bookings/{booking}/cancel` — [CancelBookingTest.php](Feature/Api/V1/Booking/CancelBookingTest.php)
+  - لغو توسط مشتریِ مالک یا ادمین؛ آزادشدن ظرفیت
+  - خطای `409` برای رزرو منقضی، لغوشده یا غیرقابل‌لغو؛ منع نقش‌های دیگر و مهمان
+
+- [x] لغو رویداد و رزروهای در انتظار — [CancelEventWithBookingsTest.php](Feature/Api/V1/Booking/CancelEventWithBookingsTest.php)
+  - لغو رویداد پیش از شروع، آزادشدن ظرفیت و منع لغو در زمان شروع یا پس از آن
+
+- [x] انقضای رزرو — [ExpirePendingBookingsTest.php](Feature/Api/V1/Booking/ExpirePendingBookingsTest.php)
+  - انقضای رزرو در پایان مهلت و لغو رزروهای در انتظار رویداد پایان‌یافته
+  - آزادشدن ظرفیت، دست‌نخوردن رزرو تأییدشده و عدم لغو صرفاً به‌دلیل پایان فروش نوع بلیت
+
+## مدیریت کاربران
+
+- [x] `GET /api/v1/admin/users` — [IndexAdminUsersTest.php](Feature/Api/V1/AdminUser/IndexAdminUsersTest.php)
+  - فقط ادمین فعال؛ جست‌وجو، فیلتر نقش و وضعیت، صفحه‌بندی و عدم نمایش soft-deleted
+
+- [x] `GET /api/v1/admin/users/{user}` — [ShowAdminUserTest.php](Feature/Api/V1/AdminUser/ShowAdminUserTest.php)
+  - فقط ادمین فعال؛ نمایش حساب فعال یا تعلیق‌شده بدون داده‌ی حساس
+  - پاسخ `404` برای کاربر ناموجود یا soft-deleted
+
+- [x] `PATCH /api/v1/admin/users/{user}` — [UpdateAdminUserTest.php](Feature/Api/V1/AdminUser/UpdateAdminUserTest.php)
+  - تغییر نقش و وضعیت، باطل‌کردن توکن‌ها و ثبت اثر روی درخواست برگزارکنندگی
+  - جلوگیری از تغییر حساب ادمین، تغییر حساب خود ادمین و ارتقای حساب تعلیق‌شده بدون فعال‌سازی
+  - اعتبارسنجی ورودی و نبود روت حذف کاربر
+
+## تاریخچه‌ی دسترسی کاربران
+
+- [x] `GET /api/v1/admin/user-access-audits` — [IndexUserAccessAuditsTest.php](Feature/Api/V1/UserAccessAudit/IndexUserAccessAuditsTest.php)
+  - فقط ادمین فعال؛ ترتیب زمانی، فیلترهای actor و subject و بازه‌ی تاریخ
+  - صفحه‌بندی، عدم افشای فیلدهای حساس و ماندگاری تاریخچه پس از soft-delete
+
+- [x] `GET /api/v1/admin/user-access-audits/{userAccessAudit}` — [ShowUserAccessAuditTest.php](Feature/Api/V1/UserAccessAudit/ShowUserAccessAuditTest.php)
+  - فقط ادمین فعال؛ نمایش جزئیات، مورد ناموجود و نبود روت نوشتن یا تغییر تاریخچه
+
+## کارهای زمان‌بندی‌شده و تست‌های اجزا
+
+این موارد روت HTTP نیستند؛ برای ثبت پوشش منطق زمان‌بندی‌شده و اجزای استخراج‌شده اینجا آمده‌اند.
+
+- [x] تکمیل یا لغو خودکار رویدادهای پایان‌یافته — [FinalizeEndedEventsTest.php](Feature/Actions/V1/Event/FinalizeEndedEventsTest.php)
+  - لغو رویداد منتشرنشده و درخواست‌های در انتظار در `end_at`
+  - تکمیل رویداد منتشرشده، لغو درخواست ویرایش معلق و رزروهای `pending`
+  - آزادشدن ظرفیت، حفظ رزروهای `confirmed`، عدم تغییر رویداد آینده و اجرای idempotent
+
+- [x] تولید slug یکتا برای دسته‌بندی و رویداد
 
   [تست دسته‌بندی](Feature/Actions/V1/Category/GenerateUniqueCategorySlugTest.php) · [تست رویداد](Feature/Actions/V1/Event/GenerateUniqueEventSlugTest.php)
 
@@ -168,10 +253,14 @@
 
   [SyncEventTicketTypesTest.php](Feature/Actions/V1/Event/SyncEventTicketTypesTest.php)
 
-- [x] سیاست‌های دسترسی دسته‌بندی، رویداد، درخواست رویداد، درخواست برگزارکنندگی، نوع بلیت و کاربر
+- [x] تست‌های پالیسی دسته‌بندی، رویداد، درخواست رویداد، درخواست برگزارکنندگی، نوع بلیت، رزرو و کاربر
 
   [فایل تست‌های پالیسی](Feature/Policies)
 
-- [x] کوئری جزئیات رویداد و رفتار نمایش انواع بلیت
+- [x] کوئری جزئیات رویداد و نمایش انواع بلیت
 
   [GetEventDetailsTest.php](Feature/Queries/Api/V1/Event/GetEventDetailsTest.php)
+
+- [x] جریان‌های یکپارچه‌ی اصلی پروژه
+
+  [CoreFlowsTest.php](Feature/Api/V1/CoreFlowsTest.php)

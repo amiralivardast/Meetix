@@ -11,6 +11,10 @@ use Illuminate\Validation\ValidationException;
 
 class DeleteEvent
 {
+    public function __construct(
+        private readonly CancelPendingBookings $cancelPendingBookings
+    ) {}
+
     public function execute(Event $event): void
     {
         DB::transaction(function () use ($event) {
@@ -26,6 +30,14 @@ class DeleteEvent
                 ]);
             }
 
+            if ($event->start_at->lessThanOrEqualTo(now())) {
+                throw ValidationException::withMessages([
+                    'event' => [
+                        'Events cannot be cancelled after they have started.',
+                    ],
+                ]);
+            }
+
             EventSubmission::query()
                 ->where('event_id', $event->id)
                 ->where('status', EventSubmissionStatus::PENDING)
@@ -34,6 +46,8 @@ class DeleteEvent
                     'cancelled_at' => now(),
                     'updated_at' => now(),
                 ]);
+
+            $this->cancelPendingBookings->execute($event);
 
             $event->update(['status' => EventStatus::CANCELLED]);
         }, 3);

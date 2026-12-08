@@ -36,9 +36,15 @@ class EventSubmissionPolicy
             : Response::deny('You are not authorized to approve event submissions.');
     }
 
-    public function approve(User $user, EventSubmission $submission): bool
+    public function approve(User $user, EventSubmission $submission): Response
     {
-        return $user->role === UserRole::ADMIN;
+        if ($user->role !== UserRole::ADMIN) {
+            return Response::deny('You are not authorized to approve event submissions.');
+        }
+
+        return $submission->submitted_by !== $user->id
+            ? Response::allow()
+            : Response::deny('You cannot approve your own event submission.');
     }
 
     public function rejectAny(User $user): Response

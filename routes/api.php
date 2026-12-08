@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\TicketTypeController;
 use App\Http\Controllers\Api\V1\EventFavoriteController;
 use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AdminUserAccessAuditController;
+use App\Http\Controllers\Api\V1\BookingController;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
 
@@ -96,6 +97,23 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // Create Event
         Route::post('/events', [EventController::class, 'store'])
             ->name('events.store');
+
+        // Ticket bookings
+        Route::post('/events/{event}/bookings', [BookingController::class, 'store'])
+            ->middleware('throttle:10,1')
+            ->name('events.bookings.store');
+
+        Route::get('/events/{event}/bookings', [BookingController::class, 'eventBookings'])
+            ->name('events.bookings.index');
+
+        Route::get('/my-bookings', [BookingController::class, 'myBookings'])
+            ->name('my-bookings.index');
+
+        Route::get('/bookings/{booking}', [BookingController::class, 'show'])
+            ->name('bookings.show');
+
+        Route::patch('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])
+            ->name('bookings.cancel');
 
         // Replace Event
         Route::put('/events/{event}', [EventController::class, 'replace'])

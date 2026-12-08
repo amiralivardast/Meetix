@@ -2,11 +2,15 @@
 
 namespace Tests\Feature\Api\V1\EventSubmission;
 
+use App\Actions\V1\Event\ReviewEvent;
 use App\Enums\EventStatus;
 use App\Enums\EventSubmissionStatus;
 use App\Enums\EventSubmissionType;
 use App\Enums\UserRole;
 use App\Models\EventSubmission;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ApproveEventSubmissionTest extends EventSubmissionTestCase
 {
@@ -70,6 +74,104 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         $this->assertNotNull($response->json('data.attributes.reviewed_at'));
         $this->assertNotNull(EventSubmission::findOrFail($submission->id)->reviewed_at);
     }
+
+    public function test_admin_cannot_approve_their_own_pending_event_submission(): void
+    {
+        $admin = $this->makeUser(UserRole::ADMIN);
+        $event = $this->makeEvent(owner: $admin, status: EventStatus::PENDING);
+        $submission = $this->makeSubmission($event, $admin, EventSubmissionType::CREATE);
+        $this->actingAs($admin);
+
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
+            ->assertForbidden()
+            ->assertJsonPath('message', 'You cannot approve your own event submission.');
+
+        $this->assertSame(EventStatus::PENDING, $event->fresh()->status);
+        $this->assertDatabaseHas('event_submissions', [
+            'id' => $submission->id,
+            'status' => EventSubmissionStatus::PENDING->value,
+            'reviewed_by' => null,
+            'reviewed_at' => null,
+        ]);
+    }
+
+    public function test_review_action_also_rejects_self_approval_without_http_policy(): void
+    {
+        $admin = $this->makeUser(UserRole::ADMIN);
+        $event = $this->makeEvent(owner: $admin, status: EventStatus::PENDING);
+        $submission = $this->makeSubmission($event, $admin, EventSubmissionType::CREATE);
+
+        try {
+            $this->app->make(ReviewEvent::class)->execute($submission, $admin, true);
+            $this->fail('The action should reject self-approval.');
+        } catch (AuthorizationException $exception) {
+            $this->assertSame('You cannot approve your own event submission.', $exception->getMessage());
+        }
+
+        $this->assertSame(EventSubmissionStatus::PENDING, $submission->fresh()->status);
+    }
+
+    public static function startedEventOffsets(): array
+    {
+        return [
+            'start time has passed' => [-1],
+            'start time is exactly now' => [0],
+        ];
+    }
+
+    #[DataProvider('startedEventOffsets')]
+    public function test_admin_cannot_approve_after_or_at_event_start(int $offsetSeconds): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-08 10:00:00'));
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $admin = $this->makeUser(UserRole::ADMIN);
+        $event = $this->makeEvent(
+            owner: $owner,
+            status: EventStatus::PENDING,
+            attributes: [
+                'start_at' => now()->addSeconds($offsetSeconds),
+                'end_at' => now()->addHours(2),
+            ]
+        );
+        $submission = $this->makeSubmission($event, $owner, EventSubmissionType::CREATE);
+        $this->actingAs($admin);
+
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.event.0', 'An event cannot be approved after it has started.');
+
+        $this->assertSame(EventStatus::PENDING, $event->fresh()->status);
+        $this->assertDatabaseHas('event_submissions', [
+            'id' => $submission->id,
+            'status' => EventSubmissionStatus::PENDING->value,
+            'reviewed_by' => null,
+        ]);
+    }
+
+    public function test_admin_may_reject_a_submission_after_the_event_has_started(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-08 10:00:00'));
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $admin = $this->makeUser(UserRole::ADMIN);
+        $event = $this->makeEvent(
+            owner: $owner,
+            status: EventStatus::PENDING,
+            attributes: [
+                'start_at' => now()->subMinute(),
+                'end_at' => now()->addHour(),
+            ]
+        );
+        $submission = $this->makeSubmission($event, $owner, EventSubmissionType::CREATE);
+        $this->actingAs($admin);
+
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [
+            'rejection_reason' => 'The event has already started.',
+        ])->assertOk();
+
+        $this->assertSame(EventSubmissionStatus::REJECTED, $submission->fresh()->status);
+        $this->assertSame(EventStatus::REJECTED, $event->fresh()->status);
+    }
+
 
     public function test_admin_approval_applies_update_snapshot_to_event_and_existing_tickets(): void
     {

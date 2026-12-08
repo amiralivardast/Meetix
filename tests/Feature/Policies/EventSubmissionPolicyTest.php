@@ -38,4 +38,20 @@ class EventSubmissionPolicyTest extends PolicyTestCase
         $this->assertTrue($this->makePolicyUser(UserRole::CUSTOMER, 10)->can('view', $submission));
         $this->assertFalse($this->makePolicyUser(UserRole::ORGANIZER, 11)->can('view', $submission));
     }
+
+    public function test_admin_can_approve_only_submissions_created_by_another_user(): void
+    {
+        $ownSubmission = new EventSubmission(['submitted_by' => 10]);
+        $otherSubmission = new EventSubmission(['submitted_by' => 11]);
+
+        $this->assertFalse(
+            $this->makePolicyUser(UserRole::ADMIN, 10)->can('approve', $ownSubmission)
+        );
+        $this->assertTrue(
+            $this->makePolicyUser(UserRole::ADMIN, 10)->can('approve', $otherSubmission)
+        );
+        $this->assertFalse(
+            $this->makePolicyUser(UserRole::ORGANIZER, 11)->can('approve', $otherSubmission)
+        );
+    }
 }
