@@ -6,12 +6,52 @@ use App\Enums\BookingStatus;
 use App\Enums\EventStatus;
 use App\Enums\UserRole;
 use App\Models\Booking;
-use App\Models\TicketType;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class StoreBookingTest extends BookingTestCase
 {
+    public function test_customer_without_verified_contact_cannot_create_booking(): void
+    {
+        $event = $this->makeEvent();
+        $ticketType = $this->makeTicketType($event);
+        $customer = User::factory()->unverified()->create([
+            'role' => UserRole::CUSTOMER,
+            'phone' => null,
+        ]);
+
+        $this->actingAs($customer)
+            ->postJson("/api/v1/events/{$event->slug}/bookings", $this->validPayload($ticketType))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('contact')
+            ->assertJsonPath(
+                'errors.contact.0',
+                'Verify your email address or phone number before purchasing tickets.'
+            );
+
+        $this->assertDatabaseCount('bookings', 0);
+        $this->assertSame(0, $ticketType->fresh()->reserved_quantity);
+    }
+
+    public function test_customer_with_verified_phone_and_unverified_email_can_create_booking(): void
+    {
+        $event = $this->makeEvent();
+        $ticketType = $this->makeTicketType($event);
+        $customer = User::factory()->unverified()->create([
+            'role' => UserRole::CUSTOMER,
+            'phone' => '09123456789',
+            'phone_verified_at' => now(),
+        ]);
+
+        $this->actingAs($customer)
+            ->postJson("/api/v1/events/{$event->slug}/bookings", $this->validPayload($ticketType))
+            ->assertCreated();
+
+        $this->assertDatabaseCount('bookings', 1);
+        $this->assertSame(2, $ticketType->fresh()->reserved_quantity);
+    }
+
     public function test_customer_creates_pending_booking_with_price_snapshots_and_holds_capacity(): void
     {
         $this->travelTo(Carbon::parse('2026-12-08 10:00:00'));

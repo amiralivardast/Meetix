@@ -10,7 +10,9 @@ use App\Policies\CategoryPolicy;
 use App\Policies\TicketPolicy;
 use App\Policies\UserAccessAuditPolicy;
 use App\Policies\UserPolicy;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -28,6 +30,17 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        VerifyEmail::createUrlUsing(function (User $user): string {
+            return URL::temporarySignedRoute(
+                'api.v1.verification.verify',
+                now()->addMinutes(config('auth.verification.expire', 60)),
+                [
+                    'id' => $user->getKey(),
+                    'hash' => sha1($user->getEmailForVerification()),
+                ]
+            );
+        });
+
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(UserAccessAudit::class, UserAccessAuditPolicy::class);

@@ -40,6 +40,11 @@ class IssueTicketsForConfirmedBooking
                     'Tickets can only be issued for a confirmed booking.'
                 );
             }
+            if (! $booking->user?->hasVerifiedContact()) {
+                throw new ConflictHttpException(
+                    'Tickets can only be issued after verifying an email address or phone number.'
+                );
+            }
 
             $items = BookingItem::query()
                 ->where('booking_id', $booking->id)

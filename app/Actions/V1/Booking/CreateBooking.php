@@ -21,6 +21,12 @@ class CreateBooking
 
     public function execute(User $user, Event $event, array $data): Booking
     {
+        if (! $user->hasVerifiedContact()) {
+            throw ValidationException::withMessages([
+                'contact' => ['Verify your email address or phone number before purchasing tickets.'],
+            ]);
+        }
+
         $this->expirePendingBookings->execute($event->id);
 
         return DB::transaction(function () use ($user, $event, $data) {

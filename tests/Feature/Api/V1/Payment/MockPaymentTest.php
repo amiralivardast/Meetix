@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api\V1\Payment;
 
 use App\Actions\V1\Booking\CreateMockPayment;
+use App\Actions\V1\Booking\IssueTicketsForConfirmedBooking;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\TicketStatus;
@@ -10,10 +11,74 @@ use App\Enums\UserRole;
 use App\Models\Payment;
 use App\Models\User;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Tests\Feature\Api\V1\Booking\BookingTestCase;
 
 class MockPaymentTest extends BookingTestCase
 {
+    public function test_confirmed_booking_cannot_issue_tickets_without_verified_contact(): void
+    {
+        $customer = $this->makeUser(UserRole::CUSTOMER);
+        $event = $this->makeEvent();
+        $ticketType = $this->makeTicketType($event);
+        $booking = $this->makeBooking($customer, $event, [[
+            'ticket_type' => $ticketType,
+            'quantity' => 1,
+        ]], BookingStatus::CONFIRMED);
+        $customer->forceFill(['email_verified_at' => null])->save();
+
+        $this->assertDatabaseCount('tickets', 0);
+        $this->expectException(ConflictHttpException::class);
+
+        app(IssueTicketsForConfirmedBooking::class)->execute($booking);
+    }
+
+    public function test_customer_without_verified_contact_cannot_create_payment(): void
+    {
+        $customer = $this->makeUser(UserRole::CUSTOMER);
+        $event = $this->makeEvent();
+        $ticketType = $this->makeTicketType($event);
+        $booking = $this->makeBooking($customer, $event, [[
+            'ticket_type' => $ticketType,
+            'quantity' => 1,
+        ]]);
+        $customer->forceFill(['email_verified_at' => null])->save();
+
+        $this->actingAs($customer)
+            ->postJson("/api/v1/bookings/{$booking->booking_number}/payments")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('contact');
+
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertSame(BookingStatus::PENDING, $booking->fresh()->status);
+        $this->assertSame(1, $ticketType->fresh()->reserved_quantity);
+    }
+
+    public function test_payment_success_is_rejected_if_verified_contact_is_removed_after_payment_creation(): void
+    {
+        $customer = $this->makeUser(UserRole::CUSTOMER);
+        $event = $this->makeEvent();
+        $ticketType = $this->makeTicketType($event);
+        $booking = $this->makeBooking($customer, $event, [[
+            'ticket_type' => $ticketType,
+            'quantity' => 1,
+        ]]);
+        $payment = $this->createMockPayment($customer, $booking->booking_number);
+        $customer->forceFill(['email_verified_at' => null])->save();
+
+        $this->patchJson(
+            "/api/v1/bookings/{$booking->booking_number}/payments/{$payment->transaction_id}/simulate",
+            ['succeeds' => true]
+        )
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('contact');
+
+        $this->assertSame(PaymentStatus::PENDING, $payment->fresh()->status);
+        $this->assertSame(BookingStatus::PENDING, $booking->fresh()->status);
+        $this->assertDatabaseCount('tickets', 0);
+        $this->assertSame(1, $ticketType->fresh()->reserved_quantity);
+    }
+
     public function test_customer_creates_one_pending_mock_payment_for_their_pending_booking(): void
     {
         $customer = $this->makeUser(UserRole::CUSTOMER);

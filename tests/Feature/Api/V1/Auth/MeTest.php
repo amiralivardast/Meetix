@@ -63,13 +63,30 @@ class MeTest extends TestCase
             ->assertJsonPath('data.id', $user->id)
             ->assertJsonPath('data.name', 'Private Profile Test')
             ->assertJsonPath('data.email', 'profile@example.test')
+            ->assertJsonPath('data.email_verified', true)
+            ->assertJsonPath('data.phone', null)
+            ->assertJsonPath('data.phone_verified', false)
+            ->assertJsonPath('data.avatar_url', null)
             ->assertJsonPath('data.role', $role->value)
             ->assertJsonPath('data.status', 'active')
             ->assertJsonPath('data.created_at', $user->created_at->toISOString());
 
         $profile = $response->json('data');
         $this->assertSame(
-            ['id', 'name', 'email', 'role', 'status', 'created_at'],
+            [
+                'id',
+                'name',
+                'email',
+                'email_verified',
+                'email_verified_at',
+                'phone',
+                'phone_verified',
+                'phone_verified_at',
+                'avatar_url',
+                'role',
+                'status',
+                'created_at',
+            ],
             array_keys($profile)
         );
         $this->assertArrayNotHasKey('password', $profile);

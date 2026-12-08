@@ -10,7 +10,7 @@ class RegisterUser
 {
     public function execute(array $attributes): array
     {
-        $user = new User();
+        $user = new User;
 
         $user->name = $attributes['name'];
         $user->email = $attributes['email'];
@@ -20,6 +20,7 @@ class RegisterUser
         $user->status = UserStatus::ACTIVE;
 
         $user->save();
+        $user->sendEmailVerificationNotification();
 
         $token = $user->createToken(
             'Meetix API Token',

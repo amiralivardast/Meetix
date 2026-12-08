@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AdminUserAccessAuditController;
 use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\AvatarController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\EventController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Api\V1\OrganizerRequestController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\TicketController;
 use App\Http\Controllers\Api\V1\TicketTypeController;
+use App\Http\Controllers\Api\V1\UserVerificationController;
 use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +27,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:5,1')
         ->name('login');
+
+    Route::get('/email/verify/{id}/{hash}', [
+        UserVerificationController::class,
+        'verifyEmail',
+    ])->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
 
     // Public Events
     Route::get('/events', [EventController::class, 'index'])
@@ -65,6 +73,33 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::get('/me', [AuthController::class, 'me'])
             ->name('me');
+
+        Route::patch('/me', [AuthController::class, 'updateProfile'])
+            ->name('me.update');
+
+        Route::post('/me/avatar', [AvatarController::class, 'store'])
+            ->name('me.avatar.store');
+
+        Route::delete('/me/avatar', [AvatarController::class, 'destroy'])
+            ->name('me.avatar.destroy');
+
+        Route::post('/email/verification-notification', [
+            UserVerificationController::class,
+            'resendEmailVerification',
+        ])->middleware('throttle:6,1')
+            ->name('verification.send');
+
+        Route::post('/me/phone-verification', [
+            UserVerificationController::class,
+            'requestPhoneVerification',
+        ])->middleware('throttle:3,1')
+            ->name('phone-verification.request');
+
+        Route::post('/me/phone-verification/verify', [
+            UserVerificationController::class,
+            'verifyPhoneNumber',
+        ])->middleware('throttle:6,1')
+            ->name('phone-verification.verify');
 
         Route::post('/organizer-requests', [
             OrganizerRequestController::class,

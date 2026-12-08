@@ -8,8 +8,10 @@ use App\Actions\V1\Auth\RegisterUser;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Auth\LoginRequest;
 use App\Http\Requests\Api\V1\Auth\RegisterRequest;
+use App\Http\Requests\Api\V1\User\UpdateProfileRequest;
 use App\Http\Resources\Api\V1\Auth\AuthResponseResource;
 use App\Http\Resources\Api\V1\UserResource;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -59,5 +61,38 @@ class AuthController extends Controller
         $this->authorize('viewProfile', $user);
 
         return new UserResource($user);
+    }
+
+    public function updateProfile(UpdateProfileRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $attributes = $request->validated();
+        $emailChanged = array_key_exists('email', $attributes)
+            && $attributes['email'] !== $user->email;
+        $phoneChanged = array_key_exists('phone', $attributes)
+            && $attributes['phone'] !== $user->phone;
+
+        $user->fill($attributes);
+
+        if ($emailChanged) {
+            $user->email_verified_at = null;
+        }
+
+        if ($phoneChanged) {
+            $user->phone_verified_at = null;
+        }
+
+        $user->save();
+
+        if ($emailChanged) {
+            $user->sendEmailVerificationNotification();
+        }
+
+        return response()->json([
+            'message' => 'Profile updated successfully.',
+            'data' => new UserResource($user),
+        ]);
     }
 }
