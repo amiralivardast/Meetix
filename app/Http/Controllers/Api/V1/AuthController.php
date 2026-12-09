@@ -8,12 +8,14 @@ use App\Actions\V1\Auth\LogoutUser;
 use App\Actions\V1\Auth\RegisterUser;
 use App\Actions\V1\Auth\RequestPasswordResetLink;
 use App\Actions\V1\Auth\ResetPassword as ResetPasswordAction;
+use App\Actions\V1\User\DeleteAccount;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Auth\ChangePasswordRequest;
 use App\Http\Requests\Api\V1\Auth\LoginRequest;
 use App\Http\Requests\Api\V1\Auth\RegisterRequest;
 use App\Http\Requests\Api\V1\Auth\RequestPasswordResetLinkRequest;
 use App\Http\Requests\Api\V1\Auth\ResetPasswordRequest;
+use App\Http\Requests\Api\V1\User\DeleteAccountRequest;
 use App\Http\Requests\Api\V1\User\UpdateProfileRequest;
 use App\Http\Resources\Api\V1\Auth\AuthResponseResource;
 use App\Http\Resources\Api\V1\UserResource;
@@ -91,6 +93,26 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Profile updated successfully.',
             'data' => new UserResource($user),
+        ]);
+    }
+
+    public function deleteAccount(
+        DeleteAccountRequest $request,
+        DeleteAccount $action
+    ): JsonResponse {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $result = $action->execute($user);
+
+        return response()->json([
+            'message' => $result['notification_queued']
+                ? 'Account deleted successfully. A confirmation email has been queued.'
+                : 'Account deleted successfully, but the confirmation email could not be queued.',
+            'data' => [
+                'account_deleted' => true,
+                'notification_queued' => $result['notification_queued'],
+            ],
         ]);
     }
 

@@ -45,6 +45,8 @@ class RegisterTest extends TestCase
             'missing email' => [['email' => null], 'email', 'The email field is required.'],
             'invalid email' => [['email' => 'not-an-email'], 'email', 'The email field must be a valid email address.'],
             'email exceeding supported length' => [['email' => str_repeat('a', 250).'@test.com'], 'email', 'The email field must be a valid email address.'],
+            'reserved accounts invalid domain' => [['email' => 'new-user@accounts.invalid'], 'email', 'The email domain .invalid is reserved.'],
+            'reserved mixed-case invalid domain' => [['email' => 'new-user@subdomain.INVALID'], 'email', 'The email domain .invalid is reserved.'],
             'missing password' => [['password' => null], 'password', 'The password field is required.'],
             'short password' => [['password' => 'short', 'password_confirmation' => 'short'], 'password', 'The password field must be at least 8 characters.'],
             'password confirmation mismatch' => [['password_confirmation' => 'different'], 'password', 'The password field confirmation does not match.'],

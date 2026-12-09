@@ -55,4 +55,11 @@ class UserPolicy
             && ($targetUser->role !== UserRole::ADMIN || $user->role === UserRole::PLATFORM_OWNER)
             && $user->id !== $targetUser->id;
     }
+
+    public function deleteOwnAccount(User $user): Response
+    {
+        return $user->role->hasAdminAccess()
+            ? Response::deny('Admin and platform owner accounts cannot be deleted.')
+            : Response::allow();
+    }
 }

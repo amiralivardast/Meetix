@@ -136,6 +136,23 @@ class EmailChangeControllerTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_returns_422_when_request_uses_a_reserved_invalid_email_domain(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $token = $user->createToken('reserved-domain-email-change')->plainTextToken;
+
+        $this->withToken($token)
+            ->postJson('/api/v1/me/email-change', [
+                'email' => 'new-address@ACCOUNTS.INVALID',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.email.0', 'The email domain .invalid is reserved.');
+
+        $this->assertNull($user->fresh()->pending_email);
+        Queue::assertNothingPushed();
+    }
+
     public function test_returns_422_when_request_uses_current_malformed_or_missing_email(): void
     {
         Queue::fake();

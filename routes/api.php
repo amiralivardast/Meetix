@@ -80,6 +80,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     )->middleware(EnsureUserIsActive::class)
         ->name('ticket-types.show');
 
+    // Suspended users must still be able to close their accounts.
+    Route::delete('/me', [AuthController::class, 'deleteAccount'])
+        ->middleware('auth:sanctum')
+        ->name('me.delete');
+
     // Protected routes
     Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function () {
 
