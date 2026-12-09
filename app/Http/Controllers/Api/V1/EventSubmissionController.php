@@ -7,8 +7,8 @@ use App\Filters\Api\V1\EventSubmissionFilter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Event\RejectEventRequest;
 use App\Http\Requests\Api\V1\EventSubmission\IndexEventSubmissionsRequest;
-use App\Http\Resources\Api\V1\EventSubmissionResource;
 use App\Http\Resources\Api\V1\EventSubmission\EventSubmissionCollection;
+use App\Http\Resources\Api\V1\EventSubmissionResource;
 use App\Models\EventSubmission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +20,7 @@ class EventSubmissionController extends Controller
         $this->authorize('viewOwn', EventSubmission::class);
 
         $submissions = EventSubmission::query()
-            ->with(['event', 'submitter', 'reviewer'])
+            ->with(['event.images', 'submitter', 'reviewer'])
             ->where('submitted_by', $request->user()->id)
             ->latest()
             ->paginate(15);
@@ -31,7 +31,7 @@ class EventSubmissionController extends Controller
     public function adminIndex(IndexEventSubmissionsRequest $request, EventSubmissionFilter $filter): EventSubmissionCollection
     {
         $query = EventSubmission::query()
-            ->with(['event', 'submitter', 'reviewer']);
+            ->with(['event.images', 'submitter', 'reviewer']);
 
         $submissions = $filter->apply($query, $request->validated())
             ->orderByRaw('
@@ -54,7 +54,7 @@ class EventSubmissionController extends Controller
         // If it does not exist, Laravel returns 404.
         if ($user->can('viewAny', EventSubmission::class)) {
             $submission = EventSubmission::query()
-                ->with(['event', 'submitter', 'reviewer'])
+                ->with(['event.images', 'submitter', 'reviewer'])
                 ->where('ulid', $eventSubmission)
                 ->firstOrFail();
 
@@ -65,7 +65,7 @@ class EventSubmissionController extends Controller
 
         // Keep non-admin lookup scoped so foreign records remain indistinguishable from missing ones.
         $submission = EventSubmission::query()
-            ->with(['event', 'submitter', 'reviewer'])
+            ->with(['event.images', 'submitter', 'reviewer'])
             ->where('ulid', $eventSubmission)
             ->where('submitted_by', $user->id)
             ->first();

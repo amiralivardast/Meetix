@@ -8,6 +8,7 @@ use App\Enums\EventSubmissionType;
 use App\Enums\UserRole;
 use App\Models\Category;
 use App\Models\Event;
+use App\Models\EventImage;
 use App\Models\EventSubmission;
 use App\Models\TicketType;
 use App\Models\User;
@@ -79,6 +80,18 @@ abstract class EventTestCase extends TestCase
         }
 
         return $ticketType->refresh();
+    }
+
+    protected function makeEventImage(
+        Event $event,
+        int $position,
+        ?EventSubmission $submission = null
+    ): EventImage {
+        return $event->images()->create([
+            'event_submission_id' => $submission?->getKey(),
+            'path' => "events/{$event->getKey()}/test-image-{$position}.jpg",
+            'position' => $position,
+        ]);
     }
 
     protected function makeSubmission(

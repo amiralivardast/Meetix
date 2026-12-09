@@ -71,6 +71,16 @@ class Event extends Model
         return $this->hasMany(TicketType::class);
     }
 
+    public function images(): HasMany
+    {
+        return $this->hasMany(EventImage::class)->orderBy('position');
+    }
+
+    public function publishedImages(): HasMany
+    {
+        return $this->images()->whereNull('event_submission_id');
+    }
+
     public function bookings(): HasMany
     {
         return $this->hasMany(Booking::class);

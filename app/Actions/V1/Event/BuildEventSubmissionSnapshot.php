@@ -19,6 +19,7 @@ class BuildEventSubmissionSnapshot
         ?array $previousSnapshot = null
     ): array {
         $snapshot = $previousSnapshot ?? $this->eventSnapshot($event);
+        $snapshot['images'] ??= $event->publishedImages()->pluck('ulid')->all();
         $previousTitle = $snapshot['title'] ?? null;
         $snapshot = array_merge($snapshot, $data);
 
@@ -53,6 +54,7 @@ class BuildEventSubmissionSnapshot
             'location' => $event->location,
             'start_at' => $event->start_at?->toISOString(),
             'end_at' => $event->end_at?->toISOString(),
+            'images' => $event->publishedImages()->pluck('ulid')->all(),
             'ticket_types' => $event->ticketTypes->map(
                 fn ($ticketType) => [
                     'id' => $ticketType->id,

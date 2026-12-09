@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\EmailChangeController;
 use App\Http\Controllers\Api\V1\EventController;
 use App\Http\Controllers\Api\V1\EventFavoriteController;
+use App\Http\Controllers\Api\V1\EventImageController;
 use App\Http\Controllers\Api\V1\EventSubmissionController;
 use App\Http\Controllers\Api\V1\OrganizerRequestController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -162,6 +163,20 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // Create Event
         Route::post('/events', [EventController::class, 'store'])
             ->name('events.store');
+
+        Route::post('/events/{event}/images', [EventImageController::class, 'store'])
+            ->name('events.images.store');
+
+        Route::get('/event-images/{eventImage}', [EventImageController::class, 'show'])
+            ->name('event-images.show');
+
+        Route::put('/events/{event}/images/order', [EventImageController::class, 'reorder'])
+            ->name('events.images.reorder');
+
+        Route::delete('/events/{event}/images/{eventImage}', [
+            EventImageController::class,
+            'destroy',
+        ])->name('events.images.destroy');
 
         // Ticket bookings
         Route::post('/events/{event}/bookings', [BookingController::class, 'store'])

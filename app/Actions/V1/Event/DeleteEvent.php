@@ -13,12 +13,14 @@ class DeleteEvent
 {
     public function __construct(
         private readonly CancelPendingBookings $cancelPendingBookings,
-        private readonly CancelActiveEventTickets $cancelActiveTickets
+        private readonly CancelActiveEventTickets $cancelActiveTickets,
+        private readonly StoreEventImages $storeImages
     ) {}
 
     public function execute(Event $event): void
     {
-        DB::transaction(function () use ($event) {
+        $pendingImagePaths = [];
+        DB::transaction(function () use ($event, &$pendingImagePaths) {
             $event = Event::query()
                 ->lockForUpdate()
                 ->findOrFail($event->id);
@@ -39,9 +41,20 @@ class DeleteEvent
                 ]);
             }
 
-            EventSubmission::query()
+            $pendingSubmissions = EventSubmission::query()
                 ->where('event_id', $event->id)
                 ->where('status', EventSubmissionStatus::PENDING)
+                ->lockForUpdate()
+                ->get();
+
+            $pendingImageQuery = $event->images()
+                ->whereIn('event_submission_id', $pendingSubmissions->modelKeys())
+                ->lockForUpdate();
+            $pendingImagePaths = $pendingImageQuery->pluck('path')->all();
+            $pendingImageQuery->delete();
+
+            EventSubmission::query()
+                ->whereKey($pendingSubmissions->modelKeys())
                 ->update([
                     'status' => EventSubmissionStatus::CANCELLED,
                     'cancelled_at' => now(),
@@ -53,5 +66,7 @@ class DeleteEvent
 
             $event->update(['status' => EventStatus::CANCELLED]);
         }, 3);
+
+        $this->storeImages->deletePaths($pendingImagePaths, $event->getKey(), 'local');
     }
 }

@@ -8,6 +8,7 @@ use App\Models\EventSubmission;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 class CreateEvent
 {
@@ -16,46 +17,89 @@ class CreateEvent
         private readonly GenerateUniqueEventSlug $generateSlug,
         private readonly SyncEventTicketTypes $syncTicketTypes,
         private readonly BuildEventSubmissionSnapshot $buildSnapshot,
-        private readonly EnsureEventCategoryIsActive $ensureCategoryIsActive
+        private readonly EnsureEventCategoryIsActive $ensureCategoryIsActive,
+        private readonly StoreEventImages $storeImages
     ) {}
 
     public function execute(array $data, User $user): Event|EventSubmission
     {
-        return DB::transaction(function () use ($data, $user) {
-            $this->ensureCategoryIsActive->execute((int) $data['category_id']);
+        $storedImagePaths = [];
+        $eventId = null;
+        $imageDisk = $user->role->hasAdminAccess() ? 'public' : 'local';
 
-            $isAdmin = $user->role->hasAdminAccess();
+        try {
+            return DB::transaction(function () use (
+                $data,
+                $user,
+                &$storedImagePaths,
+                &$eventId
+            ) {
+                $this->ensureCategoryIsActive->execute((int) $data['category_id']);
 
-            $ticketTypes = $data['ticket_types'];
-            unset($data['ticket_types']);
+                $isAdmin = $user->role->hasAdminAccess();
 
-            $slug = $this->generateSlug->execute(Str::slug($data['title']));
+                $ticketTypes = $data['ticket_types'];
+                $imageFiles = $data['images'] ?? [];
+                unset($data['ticket_types'], $data['images']);
 
-            $event = Event::create([
-                ...$data,
-                'organizer_id' => $user->id,
-                'slug' => $slug,
-                'status' => $isAdmin
-                    ? EventStatus::PUBLISHED
-                    : EventStatus::PENDING,
-                'approved_by' => null,
-                'approved_at' => null,
-            ]);
+                $slug = $this->generateSlug->execute(Str::slug($data['title']));
 
-            if ($isAdmin) {
-                $this->syncTicketTypes->execute($event, $ticketTypes);
+                $event = Event::create([
+                    ...$data,
+                    'organizer_id' => $user->id,
+                    'slug' => $slug,
+                    'status' => $isAdmin
+                        ? EventStatus::PUBLISHED
+                        : EventStatus::PENDING,
+                    'approved_by' => null,
+                    'approved_at' => null,
+                ]);
+                $eventId = $event->getKey();
 
-                return $event->refresh();
+                if ($isAdmin) {
+                    $this->storeImages->execute($event, $imageFiles, 0);
+                    $storedImagePaths = $event->images()->pluck('path')->all();
+                    $this->syncTicketTypes->execute($event, $ticketTypes);
+
+                    return $event->refresh();
+                }
+
+                $snapshot = $this->buildSnapshot->execute(
+                    $event,
+                    $data,
+                    $ticketTypes
+                );
+
+                $submission = $this->createSubmission->execute(
+                    $event,
+                    $user,
+                    $snapshot
+                );
+                $images = $this->storeImages->execute(
+                    $event,
+                    $imageFiles,
+                    0,
+                    $submission->getKey()
+                );
+                $storedImagePaths = $images->pluck('path')->all();
+
+                $submission->snapshot = [
+                    ...$submission->snapshot,
+                    'images' => $images->pluck('ulid')->all(),
+                ];
+                $submission->save();
+
+                return $submission->refresh()->setRelation(
+                    'event',
+                    $event->refresh()->load('images')
+                );
+            });
+        } catch (Throwable $exception) {
+            if ($eventId !== null) {
+                $this->storeImages->deletePaths($storedImagePaths, $eventId, $imageDisk);
             }
 
-            $snapshot = $this->buildSnapshot->execute(
-                $event,
-                $data,
-                $ticketTypes
-            );
-            $event = $event->refresh();
-
-            return $this->createSubmission->execute($event, $user, $snapshot);
-        });
+            throw $exception;
+        }
     }
 }

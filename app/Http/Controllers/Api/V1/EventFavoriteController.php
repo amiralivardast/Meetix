@@ -16,7 +16,7 @@ class EventFavoriteController extends Controller
     {
         $events = $request->user()
             ->favoriteEvents()
-            ->with(['category', 'organizer'])
+            ->with(['category', 'organizer', 'publishedImages'])
             ->where('events.status', EventStatus::PUBLISHED->value)
             ->whereHas('ticketTypes', fn ($query) => $query->where('is_active', true))
             ->orderByPivot('created_at', 'desc')
@@ -43,7 +43,7 @@ class EventFavoriteController extends Controller
         $this->authorize('favorite', $event);
 
         $added = $action->execute($request->user(), $event);
-        $event->load(['category', 'organizer']);
+        $event->load(['category', 'organizer', 'publishedImages']);
 
         return response()->json([
             'message' => $added

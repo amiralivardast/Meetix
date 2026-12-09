@@ -4,6 +4,7 @@ namespace App\Http\Resources\Api\V1;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
 
 class EventResource extends JsonResource
 {
@@ -28,6 +29,13 @@ class EventResource extends JsonResource
                 'approved_at' => $this->approved_at?->toISOString(),
 
                 'created_at' => $this->created_at?->toISOString(),
+
+                'image_url' => $this->whenLoaded(
+                    'publishedImages',
+                    fn () => $this->publishedImages->first()
+                        ? Storage::disk('public')->url($this->publishedImages->first()->path)
+                        : null
+                ),
             ],
 
             'relationships' => [
@@ -37,6 +45,10 @@ class EventResource extends JsonResource
 
                 'ticket_types' => TicketTypeResource::collection(
                     $this->whenLoaded('ticketTypes')
+                ),
+
+                'images' => EventImageResource::collection(
+                    $this->whenLoaded('publishedImages')
                 ),
 
                 'organizer' => $this->whenLoaded('organizer', function () {

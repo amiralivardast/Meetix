@@ -12,9 +12,9 @@ use App\Http\Requests\Api\V1\Event\IndexEventsRequest;
 use App\Http\Requests\Api\V1\Event\ReplaceEventRequest;
 use App\Http\Requests\Api\V1\Event\StoreEventRequest;
 use App\Http\Requests\Api\V1\Event\UpdateEventRequest;
+use App\Http\Resources\Api\V1\Event\EventSubmissionCreatedResource;
 use App\Http\Resources\Api\V1\EventResource;
 use App\Http\Resources\Api\V1\EventSubmissionResource;
-use App\Http\Resources\Api\V1\Event\EventSubmissionCreatedResource;
 use App\Models\Event;
 use App\Models\EventSubmission;
 use App\Queries\Api\V1\Event\GetEventDetails;
@@ -30,7 +30,7 @@ class EventController extends Controller
         $this->authorize('viewAny', Event::class);
 
         $query = Event::query()
-            ->with(['category', 'organizer'])
+            ->with(['category', 'organizer', 'publishedImages'])
             ->where('status', EventStatus::PUBLISHED->value)
             ->where('end_at', '>', now())
             ->whereHas('ticketTypes', function ($query) {
@@ -58,6 +58,7 @@ class EventController extends Controller
                 'category',
                 'organizer',
                 'ticketTypes',
+                'images',
             ]);
 
             return (new EventSubmissionCreatedResource([
@@ -66,7 +67,7 @@ class EventController extends Controller
             ]))->response()->setStatusCode(201);
         }
 
-        $result->load(['category', 'organizer', 'ticketTypes']);
+        $result->load(['category', 'organizer', 'ticketTypes', 'publishedImages']);
 
         return (new EventResource($result))
             ->response()
@@ -120,7 +121,7 @@ class EventController extends Controller
     private function updateEventResponse(Event|EventSubmission $result)
     {
         if ($result instanceof EventSubmission) {
-            $result->load(['event', 'submitter', 'reviewer']);
+            $result->load(['event.images', 'submitter', 'reviewer']);
 
             return response()->json([
                 'message' => 'Event changes submitted for review.',
@@ -128,7 +129,7 @@ class EventController extends Controller
             ]);
         }
 
-        $result->load(['category', 'organizer', 'ticketTypes']);
+        $result->load(['category', 'organizer', 'ticketTypes', 'publishedImages']);
 
         return new EventResource($result);
     }
@@ -151,7 +152,12 @@ class EventController extends Controller
         $user = $request->user();
 
         $query = Event::query()
-            ->with(['category', 'organizer'])
+            ->with([
+                'category',
+                'organizer',
+                'publishedImages',
+                'pendingSubmission.event.images',
+            ])
             ->where('organizer_id', $user->id);
 
         $events = $filter
@@ -171,6 +177,8 @@ class EventController extends Controller
                 'organizer',
                 'ticketTypes',
                 'pendingSubmission.submitter',
+                'pendingSubmission.event.images',
+                'publishedImages',
             ]);
 
         $events = $filter

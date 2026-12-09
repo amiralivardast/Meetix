@@ -9,6 +9,26 @@ class EventSubmissionResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $snapshot = $this->snapshot;
+        $eventImages = $this->event?->images ?? collect();
+        $snapshot['images'] = collect($snapshot['images'] ?? [])
+            ->map(function (string $ulid, int $position) use ($eventImages, $request): ?array {
+                $image = $eventImages->firstWhere('ulid', $ulid);
+
+                if (! $image) {
+                    return null;
+                }
+
+                return [
+                    ...EventImageResource::make($image)->resolve($request),
+                    'position' => $position,
+                    'is_primary' => $position === 0,
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
+
         return [
             'id' => $this->id,
             'ulid' => $this->ulid,
@@ -17,7 +37,7 @@ class EventSubmissionResource extends JsonResource
                 'submitted_by' => $this->submitted_by,
                 'type' => $this->type->value,
                 'status' => $this->status->value,
-                'snapshot' => $this->snapshot,
+                'snapshot' => $snapshot,
                 'rejection_reason' => $this->rejection_reason,
                 'submitted_at' => $this->submitted_at?->toISOString(),
                 'reviewed_at' => $this->reviewed_at?->toISOString(),

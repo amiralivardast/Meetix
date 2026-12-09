@@ -35,7 +35,13 @@ class GetEventDetails
         }
 
         $event->setRelation('ticketTypes', $ticketTypes->get());
-        $event->loadMissing(['category', 'organizer']);
+        $relations = ['category', 'organizer', 'publishedImages'];
+
+        if ($canManage) {
+            $relations[] = 'pendingSubmission.event.images';
+        }
+
+        $event->loadMissing($relations);
 
         return $event;
     }

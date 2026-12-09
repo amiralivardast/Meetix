@@ -6,18 +6,21 @@ use App\Enums\EventStatus;
 use App\Enums\EventSubmissionStatus;
 use App\Enums\EventSubmissionType;
 use App\Models\Event;
+use App\Models\EventImage;
 use App\Models\EventSubmission;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class ReviewEvent
 {
     public function __construct(
         private readonly SyncEventTicketTypes $syncTicketTypes,
         private readonly GenerateUniqueEventSlug $generateSlug,
-        private readonly EnsureEventCategoryIsActive $ensureCategoryIsActive
+        private readonly EnsureEventCategoryIsActive $ensureCategoryIsActive,
+        private readonly StoreEventImages $storeImages
     ) {}
 
     public function execute(
@@ -26,102 +29,149 @@ class ReviewEvent
         bool $approved,
         ?string $rejectionReason = null
     ): EventSubmission {
-        return DB::transaction(function () use (
-            $submission,
-            $admin,
-            $approved,
-            $rejectionReason
-        ) {
-            // Lock in the same order as event updates and cancellations:
-            // event first, then its submission rows.
-            $event = Event::query()
-                ->lockForUpdate()
-                ->findOrFail($submission->event_id);
+        $removedImageAssets = [];
+        $publishedPendingImagePaths = [];
 
-            $submission = EventSubmission::query()
-                ->lockForUpdate()
-                ->findOrFail($submission->id);
-
-            if ($approved && $submission->submitted_by === $admin->id) {
-                throw new AuthorizationException('You cannot approve your own event submission.');
-            }
-
-            if ($submission->status === EventSubmissionStatus::CANCELLED) {
-                throw ValidationException::withMessages([
-                    'submission' => ['This submission was cancelled with its event.'],
-                ]);
-            }
-
-            if ($submission->status !== EventSubmissionStatus::PENDING) {
-                throw ValidationException::withMessages([
-                    'submission' => ['This submission has already been reviewed.'],
-                ]);
-            }
-
-            if ($approved && $event->status === EventStatus::CANCELLED) {
-                throw ValidationException::withMessages([
-                    'event' => ['A cancelled event cannot be approved.'],
-                ]);
-            }
-
-            if ($approved && $event->status === EventStatus::COMPLETED) {
-                throw ValidationException::withMessages([
-                    'event' => ['A completed event cannot be updated.'],
-                ]);
-            }
-
-            $approvalTime = now();
-
-            if (
-                $approved && (
-                    $event->start_at->lessThanOrEqualTo($approvalTime) ||
-                    $event->end_at->lessThanOrEqualTo($approvalTime)
-                )
+        try {
+            $result = DB::transaction(function () use (
+                $submission,
+                $admin,
+                $approved,
+                $rejectionReason,
+                &$removedImageAssets,
+                &$publishedPendingImagePaths
             ) {
-                throw ValidationException::withMessages([
-                    'event' => ['An event cannot be approved after it has started or ended.'],
-                ]);
-            }
+                // Lock in the same order as event updates and cancellations:
+                // event first, then its submission rows.
+                $event = Event::query()
+                    ->lockForUpdate()
+                    ->findOrFail($submission->event_id);
 
-            if ($approved) {
-                $this->applySnapshot($event, $submission->snapshot);
+                $submission = EventSubmission::query()
+                    ->lockForUpdate()
+                    ->findOrFail($submission->id);
 
-                $event->status = EventStatus::PUBLISHED;
-                $event->approved_by = $admin->id;
-                $event->approved_at = now();
-                $event->rejection_reason = null;
-                $event->save();
+                if ($approved && $submission->submitted_by === $admin->id) {
+                    throw new AuthorizationException('You cannot approve your own event submission.');
+                }
 
-                $submission->status = EventSubmissionStatus::APPROVED;
-                $submission->rejection_reason = null;
-            } else {
-                $submission->status = EventSubmissionStatus::REJECTED;
-                $submission->rejection_reason = $rejectionReason;
+                if ($submission->status === EventSubmissionStatus::CANCELLED) {
+                    throw ValidationException::withMessages([
+                        'submission' => ['This submission was cancelled with its event.'],
+                    ]);
+                }
+
+                if ($submission->status !== EventSubmissionStatus::PENDING) {
+                    throw ValidationException::withMessages([
+                        'submission' => ['This submission has already been reviewed.'],
+                    ]);
+                }
+
+                if ($approved && $event->status === EventStatus::CANCELLED) {
+                    throw ValidationException::withMessages([
+                        'event' => ['A cancelled event cannot be approved.'],
+                    ]);
+                }
+
+                if ($approved && $event->status === EventStatus::COMPLETED) {
+                    throw ValidationException::withMessages([
+                        'event' => ['A completed event cannot be updated.'],
+                    ]);
+                }
+
+                $approvalTime = now();
 
                 if (
-                    $submission->type === EventSubmissionType::CREATE &&
-                    $event->status !== EventStatus::CANCELLED
+                    $approved && (
+                        $event->start_at->lessThanOrEqualTo($approvalTime) ||
+                        $event->end_at->lessThanOrEqualTo($approvalTime)
+                    )
                 ) {
-                    $event->status = EventStatus::REJECTED;
-                    $event->rejection_reason = $rejectionReason;
-                    $event->save();
+                    throw ValidationException::withMessages([
+                        'event' => ['An event cannot be approved after it has started or ended.'],
+                    ]);
                 }
-            }
 
-            $submission->reviewed_by = $admin->id;
-            $submission->reviewed_at = now();
-            $submission->save();
+                if ($approved) {
+                    $removedImageAssets = $this->applySnapshot(
+                        $event,
+                        $submission,
+                        $publishedPendingImagePaths
+                    );
 
-            return $submission->refresh()->load([
-                'event',
-                'submitter',
-                'reviewer',
-            ]);
-        });
+                    $event->status = EventStatus::PUBLISHED;
+                    $event->approved_by = $admin->id;
+                    $event->approved_at = now();
+                    $event->rejection_reason = null;
+                    $event->save();
+
+                    $submission->status = EventSubmissionStatus::APPROVED;
+                    $submission->rejection_reason = null;
+                } else {
+                    $submission->status = EventSubmissionStatus::REJECTED;
+                    $submission->rejection_reason = $rejectionReason;
+                    $removedImageAssets = $this->discardPendingImages($event, $submission);
+                    $submission->snapshot = [
+                        ...$submission->snapshot,
+                        'images' => $event->publishedImages()->pluck('ulid')->all(),
+                    ];
+
+                    if (
+                        $submission->type === EventSubmissionType::CREATE &&
+                        $event->status !== EventStatus::CANCELLED
+                    ) {
+                        $event->status = EventStatus::REJECTED;
+                        $event->rejection_reason = $rejectionReason;
+                        $event->save();
+                    }
+                }
+
+                $submission->reviewed_by = $admin->id;
+                $submission->reviewed_at = now();
+                $submission->save();
+
+                return $submission->refresh()->load([
+                    'event.images',
+                    'submitter',
+                    'reviewer',
+                ]);
+            });
+        } catch (Throwable $exception) {
+            $this->storeImages->deletePaths(
+                $publishedPendingImagePaths,
+                $submission->event_id
+            );
+
+            throw $exception;
+        }
+
+        $this->storeImages->deletePaths(
+            $publishedPendingImagePaths,
+            $result->event_id,
+            'local'
+        );
+
+        foreach (collect($removedImageAssets)->groupBy('disk') as $disk => $assets) {
+            $this->storeImages->deletePaths(
+                $assets->pluck('path')->all(),
+                $result->event_id,
+                $disk
+            );
+        }
+
+        return $result;
     }
 
-    private function applySnapshot(Event $event, array $snapshot): void
-    {
+    /**
+     * @param  array<string>  $publishedPendingImagePaths
+     * @return array<array{path: string, disk: string}>
+     */
+    private function applySnapshot(
+        Event $event,
+        EventSubmission $submission,
+        array &$publishedPendingImagePaths
+    ): array {
+        $snapshot = $submission->snapshot;
         $this->ensureCategoryIsActive->execute((int) $snapshot['category_id']);
 
         $event->category_id = $snapshot['category_id'];
@@ -140,5 +190,96 @@ class ReviewEvent
             $event,
             $snapshot['ticket_types'] ?? []
         );
+
+        return $this->applyImageSnapshot(
+            $event,
+            $submission,
+            $snapshot['images'] ?? $event->publishedImages()->pluck('ulid')->all(),
+            $publishedPendingImagePaths
+        );
+    }
+
+    /**
+     * @param  array<string>  $imageUlids
+     * @param  array<string>  $publishedPendingImagePaths
+     * @return array<array{path: string, disk: string}>
+     */
+    private function applyImageSnapshot(
+        Event $event,
+        EventSubmission $submission,
+        array $imageUlids,
+        array &$publishedPendingImagePaths
+    ): array {
+        if (count($imageUlids) !== count(array_unique($imageUlids))) {
+            throw ValidationException::withMessages([
+                'images' => ['The event submission contains duplicate images.'],
+            ]);
+        }
+
+        $images = $event->images()
+            ->whereIn('ulid', $imageUlids)
+            ->where(function ($query) use ($submission): void {
+                $query->whereNull('event_submission_id')
+                    ->orWhere('event_submission_id', $submission->getKey());
+            })
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('ulid');
+
+        if ($images->count() !== count($imageUlids)) {
+            throw ValidationException::withMessages([
+                'images' => ['One or more submitted images are no longer available.'],
+            ]);
+        }
+
+        $pendingPaths = $images
+            ->filter(fn (EventImage $image): bool => $image->event_submission_id === $submission->getKey())
+            ->pluck('path')
+            ->all();
+        $publishedPendingImagePaths = $this->storeImages->publishPendingPaths(
+            $pendingPaths,
+            $event->getKey()
+        );
+
+        $removedImages = $event->images()
+            ->when(
+                $imageUlids !== [],
+                fn ($query) => $query->whereNotIn('ulid', $imageUlids)
+            )
+            ->lockForUpdate()
+            ->get();
+
+        $removedAssets = $removedImages->map(fn (EventImage $image): array => [
+            'path' => $image->path,
+            'disk' => $image->event_submission_id === null ? 'public' : 'local',
+        ])->all();
+        $removedImages->each->delete();
+
+        foreach ($imageUlids as $position => $ulid) {
+            $images->get($ulid)->forceFill([
+                'event_submission_id' => null,
+                'position' => $position,
+            ])->save();
+        }
+
+        return $removedAssets;
+    }
+
+    /**
+     * @return array<array{path: string, disk: string}>
+     */
+    private function discardPendingImages(Event $event, EventSubmission $submission): array
+    {
+        $pendingImages = $event->images()
+            ->where('event_submission_id', $submission->getKey())
+            ->lockForUpdate()
+            ->get();
+        $assets = $pendingImages->map(fn (EventImage $image): array => [
+            'path' => $image->path,
+            'disk' => 'local',
+        ])->all();
+        $pendingImages->each->delete();
+
+        return $assets;
     }
 }
