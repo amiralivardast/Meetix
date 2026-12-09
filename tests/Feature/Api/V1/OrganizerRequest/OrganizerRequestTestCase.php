@@ -18,6 +18,18 @@ abstract class OrganizerRequestTestCase extends TestCase
         return User::factory()->create(['role' => $role]);
     }
 
+    protected function makeUserWithVerifiedPhone(
+        UserRole $role = UserRole::CUSTOMER
+    ): User {
+        $user = $this->makeUser($role);
+        $user->forceFill([
+            'phone' => '09123456789',
+            'phone_verified_at' => now(),
+        ])->save();
+
+        return $user;
+    }
+
     protected function makeOrganizerRequest(
         User $owner,
         OrganizerRequestStatus $status = OrganizerRequestStatus::PENDING,

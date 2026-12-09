@@ -10,7 +10,7 @@ class StoreOrganizerRequestTest extends OrganizerRequestTestCase
 {
     public function test_customer_can_submit_a_request_and_it_is_saved_as_pending(): void
     {
-        $customer = $this->makeUser();
+        $customer = $this->makeUserWithVerifiedPhone();
         $this->actingAs($customer);
 
         $response = $this->postJson('/api/v1/organizer-requests', [
@@ -36,6 +36,27 @@ class StoreOrganizerRequestTest extends OrganizerRequestTestCase
             'status' => OrganizerRequestStatus::PENDING->value,
         ]);
         $this->assertDatabaseCount('organizer_requests', 1);
+    }
+
+    public function test_customer_without_a_verified_phone_receives_422_and_request_is_not_created(): void
+    {
+        $customer = $this->makeUser()->forceFill([
+            'phone' => '09123456789',
+            'phone_verified_at' => null,
+        ]);
+        $customer->save();
+        $this->actingAs($customer);
+
+        $this->postJson('/api/v1/organizer-requests', [
+            'message' => $this->validMessage(),
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath(
+                'errors.phone.0',
+                'Verify your phone number before requesting organizer access.'
+            );
+
+        $this->assertDatabaseCount('organizer_requests', 0);
     }
 
     public function test_request_requires_authentication(): void
@@ -93,7 +114,7 @@ class StoreOrganizerRequestTest extends OrganizerRequestTestCase
 
     public function test_customer_cannot_create_a_second_request_while_one_is_pending(): void
     {
-        $customer = $this->makeUser();
+        $customer = $this->makeUserWithVerifiedPhone();
         $this->makeOrganizerRequest($customer);
         $this->actingAs($customer);
 
@@ -118,7 +139,7 @@ class StoreOrganizerRequestTest extends OrganizerRequestTestCase
     public function test_customer_can_submit_again_after_a_non_pending_request(
         OrganizerRequestStatus $status
     ): void {
-        $customer = $this->makeUser();
+        $customer = $this->makeUserWithVerifiedPhone();
         $this->makeOrganizerRequest($customer, $status);
         $this->actingAs($customer);
 

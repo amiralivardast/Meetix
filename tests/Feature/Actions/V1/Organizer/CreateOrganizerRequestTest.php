@@ -15,7 +15,7 @@ class CreateOrganizerRequestTest extends OrganizerRequestTestCase
 {
     public function test_it_creates_a_pending_request_for_a_customer(): void
     {
-        $customer = $this->makeUser();
+        $customer = $this->makeUserWithVerifiedPhone();
 
         $request = $this->app->make(CreateOrganizerRequest::class)->execute(
             $customer,
@@ -30,7 +30,7 @@ class CreateOrganizerRequestTest extends OrganizerRequestTestCase
 
     public function test_it_rejects_a_second_pending_request_without_creating_another(): void
     {
-        $customer = $this->makeUser();
+        $customer = $this->makeUserWithVerifiedPhone();
         $existing = $this->makeOrganizerRequest($customer);
 
         try {
@@ -62,7 +62,7 @@ class CreateOrganizerRequestTest extends OrganizerRequestTestCase
     public function test_it_creates_a_new_request_after_a_rejected_or_cancelled_request(
         OrganizerRequestStatus $status
     ): void {
-        $customer = $this->makeUser();
+        $customer = $this->makeUserWithVerifiedPhone();
         $previous = $this->makeOrganizerRequest($customer, $status);
 
         $created = $this->app->make(CreateOrganizerRequest::class)->execute(

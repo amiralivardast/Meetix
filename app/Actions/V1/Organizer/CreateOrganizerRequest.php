@@ -22,6 +22,12 @@ class CreateOrganizerRequest
                 ]);
             }
 
+            if ($user->phone_verified_at === null) {
+                throw ValidationException::withMessages([
+                    'phone' => ['Verify your phone number before requesting organizer access.'],
+                ]);
+            }
+
             $hasPendingRequest = OrganizerRequest::query()
                 ->where('user_id', $user->id)
                 ->where('status', OrganizerRequestStatus::PENDING)
