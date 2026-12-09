@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\DB;
 class ExpirePendingBookings
 {
     public function __construct(
-        private readonly ReleaseBookingInventory $releaseInventory
+        private readonly ReleaseBookingInventory $releaseInventory,
+        private readonly FailPendingPayments $failPendingPayments
     ) {}
 
     public function execute(?int $eventId = null, ?int $userId = null): int
@@ -55,6 +56,12 @@ class ExpirePendingBookings
 
                 foreach ($bookings as $booking) {
                     $this->releaseInventory->execute($booking);
+                    $this->failPendingPayments->execute(
+                        $booking,
+                        $eventHasEnded
+                            ? 'Event ended before payment was completed.'
+                            : 'Booking expired before payment was completed.'
+                    );
 
                     $booking->update($eventHasEnded
                         ? [

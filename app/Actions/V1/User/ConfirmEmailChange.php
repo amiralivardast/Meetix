@@ -47,6 +47,8 @@ class ConfirmEmailChange
                 ->whereIn('email', [$oldEmail, $pendingEmail])
                 ->delete();
 
+            $lockedUser->tokens()->delete();
+
             return [
                 'old_email' => $oldEmail,
                 'new_email' => $pendingEmail,

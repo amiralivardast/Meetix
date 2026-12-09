@@ -44,6 +44,7 @@ class EmailChangeControllerTest extends TestCase
             ],
         ]);
         $token = $user->createToken('email-change')->plainTextToken;
+        $user->createToken('another-device');
 
         $this->withToken($token)
             ->postJson('/api/v1/me/email-change', [
@@ -84,6 +85,7 @@ class EmailChangeControllerTest extends TestCase
         $this->assertNull($user->pending_email);
         $this->assertNotNull($user->email_verified_at);
         $this->assertDatabaseCount('password_reset_tokens', 0);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
 
         Queue::assertPushedTimes(SendQueuedNotifications::class, 2);
         $changeNoticeJob = Queue::pushed(SendQueuedNotifications::class)->last();

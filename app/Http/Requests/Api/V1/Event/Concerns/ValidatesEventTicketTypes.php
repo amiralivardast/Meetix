@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests\Api\V1\Event\Concerns;
 
-use Illuminate\Validation\Rule;
+use App\Models\Event;
+use App\Models\TicketType;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Validator;
 
 trait ValidatesEventTicketTypes
 {
@@ -12,13 +15,13 @@ trait ValidatesEventTicketTypes
             'ticket_types' => [
                 'required',
                 'array',
-                'min:1'
+                'min:1',
             ],
 
             'ticket_types.*.id' => [
                 'sometimes',
                 'nullable',
-                'integer'
+                'integer',
             ],
 
             'ticket_types.*.name' => [
@@ -63,11 +66,46 @@ trait ValidatesEventTicketTypes
         ];
     }
 
+    protected function validateExistingTicketTypeNames(Validator $validator): void
+    {
+        $event = $this->route('event');
+        $ticketTypes = $this->input('ticket_types');
+
+        if (! $event instanceof Event || ! is_array($ticketTypes)) {
+            return;
+        }
+
+        $existingTicketTypes = $event->ticketTypes()->get(['id', 'name']);
+
+        foreach ($ticketTypes as $index => $ticketType) {
+            if (
+                ! is_array($ticketType)
+                || ! is_string($ticketType['name'] ?? null)
+                || $validator->errors()->has("ticket_types.{$index}.name")
+            ) {
+                continue;
+            }
+
+            $submittedId = isset($ticketType['id']) ? (int) $ticketType['id'] : null;
+            $normalizedName = Str::lower($ticketType['name']);
+            $nameIsUsedByAnotherType = $existingTicketTypes->contains(
+                fn (TicketType $existingTicketType): bool => $existingTicketType->id !== $submittedId
+                    && Str::lower($existingTicketType->name) === $normalizedName
+            );
+
+            if ($nameIsUsedByAnotherType) {
+                $validator->errors()->add(
+                    "ticket_types.{$index}.name",
+                    'Ticket type names must be unique within an event.'
+                );
+            }
+        }
+    }
+
     public function messages(): array
     {
         return [
-            'ticket_types.*.name.distinct' =>
-            'Ticket type names must be unique within an event.',
+            'ticket_types.*.name.distinct' => 'Ticket type names must be unique within an event.',
         ];
     }
 }

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api\V1\Booking;
 
 use App\Enums\BookingStatus;
+use App\Enums\PaymentStatus;
 use App\Enums\UserRole;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -17,6 +18,7 @@ class CancelBookingTest extends BookingTestCase
             'ticket_type' => $ticketType,
             'quantity' => 3,
         ]]);
+        $payment = $this->makePendingPayment($booking);
 
         $this->actingAs($customer)
             ->patchJson("/api/v1/bookings/{$booking->booking_number}/cancel")
@@ -25,6 +27,11 @@ class CancelBookingTest extends BookingTestCase
             ->assertJsonPath('data.attributes.status', BookingStatus::CANCELLED->value);
 
         $this->assertSame(BookingStatus::CANCELLED, $booking->fresh()->status);
+        $this->assertSame(PaymentStatus::FAILED, $payment->fresh()->status);
+        $this->assertSame(
+            'Booking was cancelled before payment was completed.',
+            $payment->fresh()->failure_reason
+        );
         $this->assertNotNull($booking->fresh()->cancelled_at);
         $this->assertSame(0, $ticketType->fresh()->reserved_quantity);
         $this->assertDatabaseCount('booking_items', 1);

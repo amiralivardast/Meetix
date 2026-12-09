@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Api\V1\Event;
 
+use App\Actions\V1\Event\UpdateEvent;
 use App\Enums\EventStatus;
 use App\Enums\EventSubmissionStatus;
 use App\Enums\EventSubmissionType;
 use App\Enums\UserRole;
-use App\Actions\V1\Event\UpdateEvent;
 use App\Models\EventSubmission;
 use Illuminate\Validation\ValidationException;
 
@@ -42,7 +42,7 @@ class UpdateEventTest extends EventTestCase
         $ticket = $this->makeTicketType($event);
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
-        $this->patchJson("/api/v1/events/{$event->slug}", [
+        $response = $this->patchJson("/api/v1/events/{$event->slug}", [
             'title' => 'Admin Updated Title',
             'ticket_types' => [$this->validTicketTypePayload([
                 'id' => $ticket->id,
@@ -244,6 +244,69 @@ class UpdateEventTest extends EventTestCase
         $this->patchJson("/api/v1/events/{$event->slug}", ['ticket_types' => []])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('ticket_types');
+    }
+
+    public function test_patch_rejects_case_insensitive_duplicate_ticket_type_names(): void
+    {
+        $event = $this->makeEvent();
+        $ticket = $this->makeTicketType($event);
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $response = $this->patchJson("/api/v1/events/{$event->slug}", [
+            'ticket_types' => [
+                $this->validTicketTypePayload([
+                    'id' => $ticket->id,
+                    'name' => 'General',
+                    'price' => 2000,
+                ]),
+                $this->validTicketTypePayload([
+                    'id' => null,
+                    'name' => 'general',
+                ]),
+            ],
+        ]);
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors('ticket_types.1.name');
+        $this->assertSame(
+            ['Ticket type names must be unique within an event.'],
+            $response->json('errors')['ticket_types.1.name']
+        );
+
+        $this->assertDatabaseCount('ticket_types', 1);
+        $this->assertDatabaseHas('ticket_types', [
+            'id' => $ticket->id,
+            'name' => 'General',
+            'price' => 1000,
+        ]);
+    }
+
+    public function test_patch_rejects_a_ticket_type_name_used_by_an_omitted_existing_type(): void
+    {
+        $event = $this->makeEvent();
+        $ticket = $this->makeTicketType($event, ['name' => 'Reserved Name']);
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $response = $this->patchJson("/api/v1/events/{$event->slug}", [
+            'ticket_types' => [
+                $this->validTicketTypePayload([
+                    'id' => null,
+                    'name' => 'Reserved Name',
+                ]),
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('ticket_types.0.name');
+
+        $this->assertSame(
+            ['Ticket type names must be unique within an event.'],
+            $response->json('errors')['ticket_types.0.name']
+        );
+        $this->assertDatabaseCount('ticket_types', 1);
+        $this->assertDatabaseHas('ticket_types', [
+            'id' => $ticket->id,
+            'name' => 'Reserved Name',
+            'is_active' => true,
+        ]);
     }
 
     public function test_patch_does_not_deactivate_existing_ticket_types_when_ticket_types_are_omitted(): void

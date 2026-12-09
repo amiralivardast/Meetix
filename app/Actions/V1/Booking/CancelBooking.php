@@ -11,7 +11,8 @@ use Illuminate\Validation\ValidationException;
 class CancelBooking
 {
     public function __construct(
-        private readonly ReleaseBookingInventory $releaseInventory
+        private readonly ReleaseBookingInventory $releaseInventory,
+        private readonly FailPendingPayments $failPendingPayments
     ) {}
 
     public function execute(Booking $booking): Booking
@@ -32,12 +33,20 @@ class CancelBooking
 
             if ($booking->expires_at?->lessThanOrEqualTo(now())) {
                 $this->releaseInventory->execute($booking);
+                $this->failPendingPayments->execute(
+                    $booking,
+                    'Booking expired before payment was completed.'
+                );
                 $booking->update(['status' => BookingStatus::EXPIRED]);
 
                 return $booking->refresh()->load(['event', 'items.ticketType']);
             }
 
             $this->releaseInventory->execute($booking);
+            $this->failPendingPayments->execute(
+                $booking,
+                'Booking was cancelled before payment was completed.'
+            );
             $booking->update([
                 'status' => BookingStatus::CANCELLED,
                 'cancelled_at' => now(),

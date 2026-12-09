@@ -10,6 +10,7 @@ use App\Models\EventImage;
 use App\Models\EventSubmission;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -80,11 +81,17 @@ class ReviewEvent
                 }
 
                 $approvalTime = now();
+                $proposedStartAt = Carbon::parse(
+                    $submission->snapshot['start_at'] ?? $event->start_at
+                );
+                $proposedEndAt = Carbon::parse(
+                    $submission->snapshot['end_at'] ?? $event->end_at
+                );
 
                 if (
                     $approved && (
-                        $event->start_at->lessThanOrEqualTo($approvalTime) ||
-                        $event->end_at->lessThanOrEqualTo($approvalTime)
+                        $proposedStartAt->lessThanOrEqualTo($approvalTime) ||
+                        $proposedEndAt->lessThanOrEqualTo($approvalTime)
                     )
                 ) {
                     throw ValidationException::withMessages([

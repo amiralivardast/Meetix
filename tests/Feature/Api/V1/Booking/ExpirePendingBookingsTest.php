@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api\V1\Booking;
 
 use App\Enums\BookingStatus;
+use App\Enums\PaymentStatus;
 use App\Enums\UserRole;
 use Illuminate\Support\Carbon;
 
@@ -23,10 +24,16 @@ class ExpirePendingBookingsTest extends BookingTestCase
             ],
             expiresAt: now()
         );
+        $payment = $this->makePendingPayment($booking);
 
         $this->artisan('bookings:expire')->assertSuccessful();
 
         $this->assertSame(BookingStatus::EXPIRED, $booking->fresh()->status);
+        $this->assertSame(PaymentStatus::FAILED, $payment->fresh()->status);
+        $this->assertSame(
+            'Booking expired before payment was completed.',
+            $payment->fresh()->failure_reason
+        );
         $this->assertSame(0, $firstTicket->fresh()->reserved_quantity);
         $this->assertSame(0, $secondTicket->fresh()->reserved_quantity);
     }
@@ -62,12 +69,14 @@ class ExpirePendingBookingsTest extends BookingTestCase
             [['ticket_type' => $ticketType, 'quantity' => 2]],
             expiresAt: now()->addHour()
         );
+        $firstPayment = $this->makePendingPayment($first);
         $second = $this->makeBooking(
             $this->makeUser(UserRole::CUSTOMER),
             $event,
             [['ticket_type' => $ticketType, 'quantity' => 1]],
             expiresAt: now()->addHours(2)
         );
+        $secondPayment = $this->makePendingPayment($second);
         $confirmed = $this->makeBooking(
             $this->makeUser(UserRole::CUSTOMER),
             $event,
@@ -81,6 +90,8 @@ class ExpirePendingBookingsTest extends BookingTestCase
             $this->assertSame(BookingStatus::CANCELLED, $booking->fresh()->status);
             $this->assertNotNull($booking->fresh()->cancelled_at);
         }
+        $this->assertSame(PaymentStatus::FAILED, $firstPayment->fresh()->status);
+        $this->assertSame(PaymentStatus::FAILED, $secondPayment->fresh()->status);
         $this->assertSame(BookingStatus::CONFIRMED, $confirmed->fresh()->status);
         $this->assertSame(4, $ticketType->fresh()->reserved_quantity);
     }

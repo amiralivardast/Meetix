@@ -4,6 +4,7 @@ namespace Tests\Feature\Api\V1\Booking;
 
 use App\Enums\BookingStatus;
 use App\Enums\EventStatus;
+use App\Enums\PaymentStatus;
 use App\Enums\UserRole;
 use Illuminate\Support\Carbon;
 
@@ -18,6 +19,7 @@ class CancelEventWithBookingsTest extends BookingTestCase
             $event,
             [['ticket_type' => $ticketType, 'quantity' => 3]]
         );
+        $payment = $this->makePendingPayment($booking);
         $confirmedBooking = $this->makeBooking(
             $this->makeUser(UserRole::CUSTOMER),
             $event,
@@ -31,6 +33,11 @@ class CancelEventWithBookingsTest extends BookingTestCase
 
         $this->assertSame(EventStatus::CANCELLED, $event->fresh()->status);
         $this->assertSame(BookingStatus::CANCELLED, $booking->fresh()->status);
+        $this->assertSame(PaymentStatus::FAILED, $payment->fresh()->status);
+        $this->assertSame(
+            'Event was cancelled before payment was completed.',
+            $payment->fresh()->failure_reason
+        );
         $this->assertNotNull($booking->fresh()->cancelled_at);
         $this->assertSame(BookingStatus::CONFIRMED, $confirmedBooking->fresh()->status);
         $this->assertSame(2, $ticketType->fresh()->reserved_quantity);

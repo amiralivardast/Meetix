@@ -172,6 +172,40 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         ]);
     }
 
+    public function test_admin_cannot_approve_an_update_after_its_proposed_start_time(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-08 10:00:00'));
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $admin = $this->makeUser(UserRole::ADMIN);
+        $event = $this->makeEvent(owner: $owner, attributes: [
+            'start_at' => now()->addDays(10),
+            'end_at' => now()->addDays(10)->addHour(),
+        ]);
+        $originalStartAt = $event->start_at->toISOString();
+        $originalEndAt = $event->end_at->toISOString();
+
+        $response = $this->actingAs($owner)
+            ->patchJson("/api/v1/events/{$event->slug}", [
+                'start_at' => now()->addDays(2)->toISOString(),
+                'end_at' => now()->addDays(4)->toISOString(),
+            ])
+            ->assertOk();
+        $submission = EventSubmission::findOrFail($response->json('data.id'));
+
+        $this->travelTo(Carbon::parse('2026-12-11 10:00:00'));
+        $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
+            ->assertUnprocessable()
+            ->assertJsonPath(
+                'errors.event.0',
+                'An event cannot be approved after it has started or ended.'
+            );
+
+        $this->assertSame($originalStartAt, $event->fresh()->start_at->toISOString());
+        $this->assertSame($originalEndAt, $event->fresh()->end_at->toISOString());
+        $this->assertSame(EventSubmissionStatus::PENDING, $submission->fresh()->status);
+    }
+
     public function test_admin_may_reject_a_submission_after_the_event_has_started(): void
     {
         $this->travelTo(Carbon::parse('2026-12-08 10:00:00'));
@@ -195,7 +229,6 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         $this->assertSame(EventSubmissionStatus::REJECTED, $submission->fresh()->status);
         $this->assertSame(EventStatus::REJECTED, $event->fresh()->status);
     }
-
 
     public function test_admin_approval_applies_update_snapshot_to_event_and_existing_tickets(): void
     {

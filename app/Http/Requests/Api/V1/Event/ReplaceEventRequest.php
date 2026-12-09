@@ -5,6 +5,7 @@ namespace App\Http\Requests\Api\V1\Event;
 use App\Http\Requests\Api\V1\Event\Concerns\ValidatesEventTicketTypes;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class ReplaceEventRequest extends FormRequest
 {
@@ -31,6 +32,15 @@ class ReplaceEventRequest extends FormRequest
             'end_at' => ['required', 'date', 'after:start_at'],
 
             ...$this->ticketTypeRules(),
+        ];
+    }
+
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $this->validateExistingTicketTypeNames($validator);
+            },
         ];
     }
 }

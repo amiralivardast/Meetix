@@ -109,6 +109,35 @@ class ReplaceEventTest extends EventTestCase
         $this->assertDatabaseCount('event_submissions', 0);
     }
 
+    public function test_replacement_rejects_a_name_used_by_an_omitted_ticket_type(): void
+    {
+        $event = $this->makeEvent();
+        $ticket = $this->makeTicketType($event, ['name' => 'Reserved Name']);
+        $payload = $this->validEventPayload();
+        $payload['ticket_types'] = [
+            $this->validTicketTypePayload([
+                'id' => null,
+                'name' => 'Reserved Name',
+            ]),
+        ];
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $response = $this->putJson("/api/v1/events/{$event->slug}", $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('ticket_types.0.name');
+
+        $this->assertSame(
+            ['Ticket type names must be unique within an event.'],
+            $response->json('errors')['ticket_types.0.name']
+        );
+        $this->assertDatabaseCount('ticket_types', 1);
+        $this->assertDatabaseHas('ticket_types', [
+            'id' => $ticket->id,
+            'name' => 'Reserved Name',
+            'is_active' => true,
+        ]);
+    }
+
     public function test_admin_cannot_reduce_ticket_capacity_below_reserved_quantity_during_replacement(): void
     {
         $event = $this->makeEvent();

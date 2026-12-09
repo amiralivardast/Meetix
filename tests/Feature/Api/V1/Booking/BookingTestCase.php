@@ -4,10 +4,13 @@ namespace Tests\Feature\Api\V1\Booking;
 
 use App\Enums\BookingStatus;
 use App\Enums\EventStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Enums\UserRole;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Event;
+use App\Models\Payment;
 use App\Models\TicketType;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -115,5 +118,15 @@ abstract class BookingTestCase extends TestCase
         }
 
         return $booking->refresh();
+    }
+
+    protected function makePendingPayment(Booking $booking): Payment
+    {
+        return $booking->payments()->create([
+            'amount' => $booking->total_amount,
+            'method' => PaymentMethod::MOCK,
+            'status' => PaymentStatus::PENDING,
+            'transaction_id' => 'MOCK-'.Str::upper((string) Str::ulid()),
+        ]);
     }
 }

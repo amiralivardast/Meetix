@@ -39,7 +39,7 @@ class UpdateEventRequest extends FormRequest
                 'integer',
                 Rule::exists('ticket_types', 'id'),
             ],
-            'ticket_types.*.name' => ['required', 'string', 'max:255'],
+            'ticket_types.*.name' => ['required', 'string', 'max:255', 'distinct:ignore_case'],
             'ticket_types.*.description' => ['nullable', 'string'],
             'ticket_types.*.price' => ['required', 'integer', 'min:0'],
             'ticket_types.*.capacity' => ['required', 'integer', 'min:1'],
@@ -57,6 +57,8 @@ class UpdateEventRequest extends FormRequest
     {
         return [
             function (Validator $validator) {
+                $this->validateExistingTicketTypeNames($validator);
+
                 $event = $this->route('event');
 
                 $startAt = $this->input('start_at', $event->start_at);
