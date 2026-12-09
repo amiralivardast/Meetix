@@ -77,6 +77,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::patch('/me', [AuthController::class, 'updateProfile'])
             ->name('me.update');
 
+        Route::put('/me/password', [AuthController::class, 'changePassword'])
+            ->middleware('throttle:5,1')
+            ->name('me.password.update');
+
         Route::post('/me/avatar', [AvatarController::class, 'store'])
             ->name('me.avatar.store');
 

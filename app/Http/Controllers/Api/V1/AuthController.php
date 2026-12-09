@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\V1\Auth\ChangePassword;
 use App\Actions\V1\Auth\LoginUser;
 use App\Actions\V1\Auth\LogoutUser;
 use App\Actions\V1\Auth\RegisterUser;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Auth\ChangePasswordRequest;
 use App\Http\Requests\Api\V1\Auth\LoginRequest;
 use App\Http\Requests\Api\V1\Auth\RegisterRequest;
 use App\Http\Requests\Api\V1\User\UpdateProfileRequest;
@@ -93,6 +95,24 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Profile updated successfully.',
             'data' => new UserResource($user),
+        ]);
+    }
+
+    public function changePassword(
+        ChangePasswordRequest $request,
+        ChangePassword $action
+    ): JsonResponse {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $action->execute(
+            $user,
+            $request->validated('current_password'),
+            $request->validated('password')
+        );
+
+        return response()->json([
+            'message' => 'Password updated successfully. Please sign in again.',
         ]);
     }
 }
