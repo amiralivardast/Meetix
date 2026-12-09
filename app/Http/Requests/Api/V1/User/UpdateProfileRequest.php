@@ -22,14 +22,7 @@ class UpdateProfileRequest extends FormRequest
 
         return [
             'name' => ['sometimes', 'required', 'string', 'min:2', 'max:255'],
-            'email' => [
-                'sometimes',
-                'required',
-                'string',
-                'email',
-                'max:255',
-                Rule::unique('users', 'email')->ignore($user),
-            ],
+            'email' => ['prohibited'],
             'phone' => [
                 'sometimes',
                 'nullable',

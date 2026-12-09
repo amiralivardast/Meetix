@@ -5,7 +5,6 @@ namespace Tests\Feature\Api\V1\Auth;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\User;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -50,9 +49,8 @@ class UpdateProfileTest extends TestCase
         $this->assertSame('Updated Name', $user->fresh()->name);
     }
 
-    public function test_authenticated_user_can_update_email_and_phone_and_new_email_requires_verification(): void
+    public function test_authenticated_user_can_update_name_and_phone_without_changing_email(): void
     {
-        Notification::fake();
         $user = User::factory()->create([
             'email' => 'old-profile@example.test',
             'phone' => '09111111111',
@@ -61,21 +59,22 @@ class UpdateProfileTest extends TestCase
 
         $this->withToken($token)
             ->patchJson('/api/v1/me', [
-                'email' => 'new-profile@example.test',
+                'name' => 'Updated Name',
                 'phone' => '09222222222',
             ])
             ->assertOk()
-            ->assertJsonPath('data.email', 'new-profile@example.test')
-            ->assertJsonPath('data.email_verified', false)
+            ->assertJsonPath('data.name', 'Updated Name')
+            ->assertJsonPath('data.email', 'old-profile@example.test')
+            ->assertJsonPath('data.email_verified', true)
             ->assertJsonPath('data.phone', '09222222222')
             ->assertJsonPath('data.phone_verified', false);
 
         $user->refresh();
-        $this->assertSame('new-profile@example.test', $user->email);
-        $this->assertNull($user->email_verified_at);
+        $this->assertSame('Updated Name', $user->name);
+        $this->assertSame('old-profile@example.test', $user->email);
+        $this->assertNotNull($user->email_verified_at);
         $this->assertSame('09222222222', $user->phone);
         $this->assertNull($user->phone_verified_at);
-        Notification::assertSentTo($user, VerifyEmail::class);
     }
 
     public function test_clearing_phone_is_allowed_and_resets_phone_verification(): void
@@ -96,7 +95,7 @@ class UpdateProfileTest extends TestCase
         $this->assertNull($user->fresh()->phone_verified_at);
     }
 
-    public function test_changing_only_email_keeps_phone_verification_and_sends_a_new_email_link(): void
+    public function test_profile_endpoint_rejects_email_changes_without_modifying_the_account(): void
     {
         Notification::fake();
         $user = User::factory()->create([
@@ -108,14 +107,14 @@ class UpdateProfileTest extends TestCase
 
         $this->withToken($token)
             ->patchJson('/api/v1/me', ['email' => 'new-email@example.test'])
-            ->assertOk()
-            ->assertJsonPath('data.email_verified', false)
-            ->assertJsonPath('data.phone_verified', true);
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.email.0', 'The email field is prohibited.');
 
         $user->refresh();
-        $this->assertNull($user->email_verified_at);
+        $this->assertSame('old-email@example.test', $user->email);
+        $this->assertNotNull($user->email_verified_at);
         $this->assertNotNull($user->phone_verified_at);
-        Notification::assertSentTo($user, VerifyEmail::class);
+        Notification::assertNothingSent();
     }
 
     public function test_changing_only_phone_keeps_email_verification(): void
@@ -153,7 +152,6 @@ class UpdateProfileTest extends TestCase
 
         $this->withToken($token)
             ->patchJson('/api/v1/me', [
-                'email' => 'same-profile@example.test',
                 'phone' => '09111111111',
             ])
             ->assertOk()
@@ -169,9 +167,6 @@ class UpdateProfileTest extends TestCase
     public static function invalidProfileContactFields(): array
     {
         return [
-            'invalid email' => [['email' => 'not-an-email'], 'email', 'The email field must be a valid email address.'],
-            'email too long' => [['email' => str_repeat('a', 250).'@test.com'], 'email', 'The email field must be a valid email address.'],
-            'email already used' => [['email' => 'taken@example.test'], 'email', 'The email has already been taken.'],
             'phone missing Iranian 09 prefix' => [['phone' => '9123456789'], 'phone', 'The phone field format is invalid.'],
             'phone with Persian digits' => [['phone' => '۰۹۱۲۳۴۵۶۷۸۹'], 'phone', 'The phone field format is invalid.'],
             'phone too short' => [['phone' => '0912345678'], 'phone', 'The phone field format is invalid.'],

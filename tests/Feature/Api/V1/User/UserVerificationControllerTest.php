@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api\V1\User;
 
 use App\Models\User;
+use App\Notifications\VerifyPendingEmail;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -55,7 +56,7 @@ class UserVerificationControllerTest extends TestCase
         $this->assertNull($user->fresh()->email_verified_at);
     }
 
-    public function test_email_link_for_previous_address_is_rejected_after_email_change(): void
+    public function test_requesting_an_email_change_keeps_the_old_address_primary_and_verifiable(): void
     {
         Notification::fake();
         $user = User::factory()->unverified()->create([
@@ -72,16 +73,20 @@ class UserVerificationControllerTest extends TestCase
         $token = $user->createToken('change-email-before-verification')->plainTextToken;
 
         $this->withToken($token)
-            ->patchJson('/api/v1/me', ['email' => 'new-address@example.test'])
-            ->assertOk();
+            ->postJson('/api/v1/me/email-change', ['email' => 'new-address@example.test'])
+            ->assertAccepted()
+            ->assertJsonPath('data.email', 'old-address@example.test')
+            ->assertJsonPath('data.pending_email', 'new-address@example.test');
 
         $this->getJson($oldEmailUrl)
-            ->assertForbidden()
-            ->assertJsonPath('message', 'This email verification link is invalid.');
+            ->assertOk()
+            ->assertJsonPath('message', 'Email address verified successfully.');
 
-        $this->assertNull($user->fresh()->email_verified_at);
-        $this->assertSame('new-address@example.test', $user->fresh()->email);
-        Notification::assertSentTo($user, VerifyEmail::class);
+        $user->refresh();
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertSame('old-address@example.test', $user->email);
+        $this->assertSame('new-address@example.test', $user->pending_email);
+        Notification::assertSentOnDemand(VerifyPendingEmail::class);
     }
 
     public function test_expired_email_link_is_rejected(): void

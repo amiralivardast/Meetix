@@ -77,6 +77,19 @@ class RegisterTest extends TestCase
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
+    public function test_registration_rejects_an_email_reserved_by_a_pending_change(): void
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['pending_email' => 'customer@example.test'])->save();
+
+        $this->postJson('/api/v1/register', $this->validPayload())
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.email.0', 'The email has already been taken.');
+
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
     private function validPayload(): array
     {
         return [

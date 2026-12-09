@@ -20,6 +20,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property int $id
  * @property string $name
  * @property string $email
+ * @property string|null $pending_email
  * @property string|null $phone
  * @property Carbon|null $email_verified_at
  * @property Carbon|null $phone_verified_at

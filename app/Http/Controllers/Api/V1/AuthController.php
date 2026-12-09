@@ -77,26 +77,16 @@ class AuthController extends Controller
         abort_unless($user instanceof User, 401);
 
         $attributes = $request->validated();
-        $emailChanged = array_key_exists('email', $attributes)
-            && $attributes['email'] !== $user->email;
         $phoneChanged = array_key_exists('phone', $attributes)
             && $attributes['phone'] !== $user->phone;
 
         $user->fill($attributes);
-
-        if ($emailChanged) {
-            $user->email_verified_at = null;
-        }
 
         if ($phoneChanged) {
             $user->phone_verified_at = null;
         }
 
         $user->save();
-
-        if ($emailChanged) {
-            $user->sendEmailVerificationNotification();
-        }
 
         return response()->json([
             'message' => 'Profile updated successfully.',

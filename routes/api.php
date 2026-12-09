@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\AvatarController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\EmailChangeController;
 use App\Http\Controllers\Api\V1\EventController;
 use App\Http\Controllers\Api\V1\EventFavoriteController;
 use App\Http\Controllers\Api\V1\EventSubmissionController;
@@ -41,6 +42,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         'verifyEmail',
     ])->middleware(['signed', 'throttle:6,1'])
         ->name('verification.verify');
+
+    Route::get('/email/change/verify/{user}/{hash}', [
+        EmailChangeController::class,
+        'confirm',
+    ])->middleware(['signed', 'throttle:6,1'])
+        ->name('email-change.verify');
 
     // Public Events
     Route::get('/events', [EventController::class, 'index'])
@@ -84,6 +91,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::patch('/me', [AuthController::class, 'updateProfile'])
             ->name('me.update');
+
+        Route::post('/me/email-change', [EmailChangeController::class, 'request'])
+            ->middleware('throttle:3,1')
+            ->name('me.email-change.request');
 
         Route::put('/me/password', [AuthController::class, 'changePassword'])
             ->middleware('throttle:5,1')
