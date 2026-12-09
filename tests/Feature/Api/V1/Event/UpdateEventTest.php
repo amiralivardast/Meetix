@@ -203,6 +203,21 @@ class UpdateEventTest extends EventTestCase
             ->assertJsonValidationErrors('end_at');
     }
 
+    public function test_patch_rejects_event_datetime_without_timezone_offset(): void
+    {
+        $event = $this->makeEvent();
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->patchJson("/api/v1/events/{$event->slug}", [
+            'start_at' => '2030-01-03T18:00:00',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath(
+                'errors.start_at.0',
+                'The start at must be an ISO 8601 date-time with a timezone offset.'
+            );
+    }
+
     public function test_organizer_cannot_edit_cancelled_or_completed_event(): void
     {
         $owner = $this->makeUser(UserRole::ORGANIZER);

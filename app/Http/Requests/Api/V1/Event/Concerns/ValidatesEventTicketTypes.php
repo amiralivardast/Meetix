@@ -4,6 +4,7 @@ namespace App\Http\Requests\Api\V1\Event\Concerns;
 
 use App\Models\Event;
 use App\Models\TicketType;
+use App\Rules\Iso8601DateTimeWithOffset;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Validator;
 
@@ -51,11 +52,13 @@ trait ValidatesEventTicketTypes
             'ticket_types.*.sales_start_at' => [
                 'required',
                 'date',
+                new Iso8601DateTimeWithOffset,
             ],
 
             'ticket_types.*.sales_end_at' => [
                 'required',
                 'date',
+                new Iso8601DateTimeWithOffset,
                 'after:ticket_types.*.sales_start_at',
             ],
 

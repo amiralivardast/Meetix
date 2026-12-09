@@ -92,6 +92,23 @@ class StoreTicketTypeTest extends TicketTypeTestCase
             ->assertJsonPath('message', 'Only administrators can create ticket types.');
     }
 
+    public function test_creation_rejects_sales_datetime_without_timezone_offset(): void
+    {
+        $event = $this->makeEvent();
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+        $payload = $this->validPayload();
+        $payload['sales_start_at'] = '2030-01-03T18:00:00';
+
+        $this->postJson("/api/v1/events/{$event->slug}/ticket-types", $payload)
+            ->assertUnprocessable()
+            ->assertJsonPath(
+                'errors.sales_start_at.0',
+                'The sales start at must be an ISO 8601 date-time with a timezone offset.'
+            );
+
+        $this->assertDatabaseCount('ticket_types', 0);
+    }
+
     public static function invalidRequiredFields(): array
     {
         return [
@@ -129,7 +146,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
             'description type' => [['description' => 123], 'description', 'The description field must be a string.'],
             'description length' => [['description' => str_repeat('x', 2001)], 'description', 'The description field must not be greater than 2000 characters.'],
             'active flag' => [['is_active' => 'yes'], 'is_active', 'The is active field must be true or false.'],
-            'sales end before start' => [['sales_start_at' => '2030-01-02', 'sales_end_at' => '2030-01-01'], 'sales_end_at', 'The sales end at field must be a date after sales start at.'],
+            'sales end before start' => [['sales_start_at' => '2030-01-02T00:00:00Z', 'sales_end_at' => '2030-01-01T00:00:00Z'], 'sales_end_at', 'The sales end at field must be a date after sales start at.'],
         ];
     }
 
@@ -197,8 +214,8 @@ class StoreTicketTypeTest extends TicketTypeTestCase
             'description' => 'Premium access.',
             'price' => 2500,
             'capacity' => 30,
-            'sales_start_at' => now()->subHour()->toDateTimeString(),
-            'sales_end_at' => now()->addDays(9)->toDateTimeString(),
+            'sales_start_at' => now()->subHour()->toISOString(),
+            'sales_end_at' => now()->addDays(9)->toISOString(),
             'is_active' => true,
         ];
     }

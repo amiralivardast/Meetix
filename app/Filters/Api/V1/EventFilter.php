@@ -2,6 +2,7 @@
 
 namespace App\Filters\Api\V1;
 
+use App\Support\JalaliDate;
 use Illuminate\Database\Eloquent\Builder;
 
 class EventFilter
@@ -21,33 +22,27 @@ class EventFilter
             )
             ->when(
                 $filters['category_id'] ?? null,
-                fn(Builder $query, $categoryId) =>
-                $query->where('category_id', $categoryId)
+                fn (Builder $query, $categoryId) => $query->where('category_id', $categoryId)
             )
             ->when(
                 $filters['location'] ?? null,
-                fn(Builder $query, $location) =>
-                $query->where('location', 'like', "%{$location}%")
+                fn (Builder $query, $location) => $query->where('location', 'like', "%{$location}%")
             )
             ->when(
                 $filters['start_from'] ?? null,
-                fn(Builder $query, $date) =>
-                $query->whereDate('start_at', '>=', $date)
+                fn (Builder $query, $date) => $query->whereDate('start_at', '>=', JalaliDate::toGregorianDate($date))
             )
             ->when(
                 $filters['start_to'] ?? null,
-                fn(Builder $query, $date) =>
-                $query->whereDate('start_at', '<=', $date)
+                fn (Builder $query, $date) => $query->whereDate('start_at', '<=', JalaliDate::toGregorianDate($date))
             )
             ->when(
                 $filters['status'] ?? null,
-                fn(Builder $query, $status) =>
-                $query->where('status', $status)
+                fn (Builder $query, $status) => $query->where('status', $status)
             )
             ->when(
                 $filters['organizer_id'] ?? null,
-                fn(Builder $query, $organizerId) =>
-                $query->where('organizer_id', $organizerId)
+                fn (Builder $query, $organizerId) => $query->where('organizer_id', $organizerId)
             );
     }
 }

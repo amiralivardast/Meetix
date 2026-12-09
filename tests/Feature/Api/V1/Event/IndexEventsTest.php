@@ -82,6 +82,26 @@ class IndexEventsTest extends EventTestCase
             ->assertJsonPath('data.0.id', $matches->id);
     }
 
+    public function test_event_date_filters_accept_jalali_dates_and_persian_digits(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01 10:00:00'));
+        $matching = $this->makeEvent(attributes: [
+            'start_at' => '2026-12-10 09:00:00',
+            'end_at' => '2026-12-10 10:00:00',
+        ]);
+        $this->makeTicketType($matching);
+        $outsideRange = $this->makeEvent(attributes: [
+            'start_at' => '2026-12-11 09:00:00',
+            'end_at' => '2026-12-11 10:00:00',
+        ]);
+        $this->makeTicketType($outsideRange);
+
+        $this->getJson('/api/v1/events?start_from=۱۴۰۵-۰۹-۱۹&start_to=1405-09-19')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $matching->id);
+    }
+
     public function test_listing_paginates_at_fifteen_events(): void
     {
         foreach (range(1, 16) as $number) {
@@ -104,8 +124,8 @@ class IndexEventsTest extends EventTestCase
             'search cannot exceed 255 characters' => [['search' => str_repeat('a', 256)], 'search'],
             'category id must be an integer' => [['category_id' => 'invalid'], 'category_id'],
             'location must be a string' => [['location' => ['River']], 'location'],
-            'start from must be a date' => [['start_from' => 'not-a-date'], 'start_from'],
-            'start to must be a date' => [['start_to' => 'not-a-date'], 'start_to'],
+            'start from must be a valid Jalali date' => [['start_from' => 'not-a-date'], 'start_from'],
+            'start to must be a valid Jalali date' => [['start_to' => '۱۴۰۵-۱۲-۳۱'], 'start_to'],
             'status must be a known event status' => [['status' => 'unknown'], 'status'],
             'organizer id must be an integer' => [['organizer_id' => 'invalid'], 'organizer_id'],
         ];
@@ -120,6 +140,13 @@ class IndexEventsTest extends EventTestCase
 
         if ($field === 'status') {
             $response->assertJsonPath('errors.status.0', 'The selected status is invalid.');
+        }
+
+        if (in_array($field, ['start_from', 'start_to'], true)) {
+            $response->assertJsonPath(
+                "errors.{$field}.0",
+                'The '.str_replace('_', ' ', $field).' must be a valid Jalali date in YYYY-MM-DD format.'
+            );
         }
     }
 

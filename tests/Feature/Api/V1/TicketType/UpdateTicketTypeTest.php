@@ -96,7 +96,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
             'capacity zero' => [['capacity' => 0], 'capacity', 'The capacity field must be at least 1.'],
             'description too long' => [['description' => str_repeat('x', 2001)], 'description', 'The description field must not be greater than 2000 characters.'],
             'invalid active flag' => [['is_active' => 'yes'], 'is_active', 'The is active field must be true or false.'],
-            'sales end before start' => [['sales_start_at' => '2030-01-03', 'sales_end_at' => '2030-01-02'], 'sales_end_at', 'Sales end date must be after sales start date.'],
+            'sales end before start' => [['sales_start_at' => '2030-01-03T00:00:00Z', 'sales_end_at' => '2030-01-02T00:00:00Z'], 'sales_end_at', 'Sales end date must be after sales start date.'],
         ];
     }
 
@@ -144,6 +144,26 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
         $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", $payload)
             ->assertUnprocessable()
             ->assertJsonPath("errors.{$field}.0", $message);
+    }
+
+    public function test_update_rejects_sales_datetime_without_timezone_offset(): void
+    {
+        $ticketType = $this->makeTicketType($this->makeEvent());
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", [
+            'sales_end_at' => '2030-01-03T18:00:00',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath(
+                'errors.sales_end_at.0',
+                'The sales end at must be an ISO 8601 date-time with a timezone offset.'
+            );
+
+        $this->assertDatabaseHas('ticket_types', [
+            'id' => $ticketType->id,
+            'sales_end_at' => $ticketType->sales_end_at->format('Y-m-d H:i:s'),
+        ]);
     }
 
     public function test_ticket_type_name_must_be_unique_within_its_event_but_can_remain_unchanged(): void

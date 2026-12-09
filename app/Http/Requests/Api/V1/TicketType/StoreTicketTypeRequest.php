@@ -3,13 +3,22 @@
 namespace App\Http\Requests\Api\V1\TicketType;
 
 use App\Enums\EventStatus;
+use App\Http\Requests\Api\V1\Concerns\NormalizesDateTimeInputs;
+use App\Models\TicketType;
+use App\Rules\Iso8601DateTimeWithOffset;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
-use App\Models\TicketType;
 use Illuminate\Validation\Rule;
 
 class StoreTicketTypeRequest extends FormRequest
 {
+    use NormalizesDateTimeInputs;
+
+    protected function prepareForValidation(): void
+    {
+        $this->normalizeDateTimeFields(['sales_start_at', 'sales_end_at']);
+    }
+
     public function authorize(): bool
     {
         if (! $this->user()?->can('create', TicketType::class)) {
@@ -67,11 +76,13 @@ class StoreTicketTypeRequest extends FormRequest
             'sales_start_at' => [
                 'required',
                 'date',
+                new Iso8601DateTimeWithOffset,
             ],
 
             'sales_end_at' => [
                 'required',
                 'date',
+                new Iso8601DateTimeWithOffset,
                 'after:sales_start_at',
             ],
 

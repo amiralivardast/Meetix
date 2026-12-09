@@ -92,6 +92,21 @@ class ReplaceEventTest extends EventTestCase
             ]);
     }
 
+    public function test_replace_rejects_event_datetime_without_timezone_offset(): void
+    {
+        $event = $this->makeEvent();
+        $payload = $this->validEventPayload();
+        $payload['start_at'] = '2030-01-03T18:00:00';
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->putJson("/api/v1/events/{$event->slug}", $payload)
+            ->assertUnprocessable()
+            ->assertJsonPath(
+                'errors.start_at.0',
+                'The start at must be an ISO 8601 date-time with a timezone offset.'
+            );
+    }
+
     public function test_ticket_type_from_another_event_cannot_be_submitted_for_replacement(): void
     {
         $owner = $this->makeUser(UserRole::ORGANIZER);

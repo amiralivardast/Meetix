@@ -6,6 +6,7 @@ use App\Enums\EventStatus;
 use App\Enums\EventSubmissionStatus;
 use App\Enums\EventSubmissionType;
 use App\Enums\UserRole;
+use App\Models\Event;
 use App\Models\EventSubmission;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -69,6 +70,67 @@ class StoreEventTest extends EventTestCase
             'capacity' => 20,
         ]);
         $this->assertDatabaseCount('event_submissions', 0);
+    }
+
+    public function test_event_creation_normalizes_offset_timestamps_to_the_application_timezone(): void
+    {
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+        $payload = $this->validEventPayload();
+        $payload['start_at'] = '2030-01-03T18:00:00+04:00';
+        $payload['end_at'] = '2030-01-03T20:00:00+04:00';
+        $payload['ticket_types'][0]['sales_start_at'] = '2030-01-03T17:00:00+04:00';
+        $payload['ticket_types'][0]['sales_end_at'] = '2030-01-03T19:00:00+04:00';
+
+        $response = $this->postJson('/api/v1/events', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.attributes.start_at', '2030-01-03T14:00:00.000000Z');
+
+        $event = Event::findOrFail($response->json('data.id'));
+
+        $this->assertDatabaseHas('events', [
+            'id' => $event->id,
+            'start_at' => '2030-01-03 17:30:00',
+            'end_at' => '2030-01-03 19:30:00',
+        ]);
+        $this->assertDatabaseHas('ticket_types', [
+            'event_id' => $event->id,
+            'sales_start_at' => '2030-01-03 16:30:00',
+            'sales_end_at' => '2030-01-03 18:30:00',
+        ]);
+    }
+
+    public function test_event_creation_rejects_a_datetime_without_timezone_offset(): void
+    {
+        $this->actingAs($this->makeUser(UserRole::ORGANIZER));
+        $payload = $this->validEventPayload();
+        $payload['start_at'] = '2030-01-03T18:00:00';
+
+        $this->postJson('/api/v1/events', $payload)
+            ->assertUnprocessable()
+            ->assertJsonPath(
+                'errors.start_at.0',
+                'The start at must be an ISO 8601 date-time with a timezone offset.'
+            );
+
+        $this->assertDatabaseCount('events', 0);
+    }
+
+    public function test_event_ticket_type_rejects_a_sales_datetime_without_timezone_offset(): void
+    {
+        $this->actingAs($this->makeUser(UserRole::ORGANIZER));
+        $payload = $this->validEventPayload();
+        $payload['ticket_types'][0]['sales_start_at'] = '2030-01-03T18:00:00';
+
+        $response = $this->postJson('/api/v1/events', $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('ticket_types.0.sales_start_at');
+
+        $this->assertSame(
+            ['The ticket_types.0.sales_start_at must be an ISO 8601 date-time with a timezone offset.'],
+            $response->json('errors')['ticket_types.0.sales_start_at']
+        );
+
+        $this->assertDatabaseCount('events', 0);
     }
 
     public function test_new_event_cannot_reference_an_existing_ticket_type(): void

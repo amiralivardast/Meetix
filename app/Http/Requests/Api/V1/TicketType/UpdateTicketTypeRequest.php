@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Api\V1\TicketType;
 
+use App\Http\Requests\Api\V1\Concerns\NormalizesDateTimeInputs;
+use App\Rules\Iso8601DateTimeWithOffset;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,6 +13,13 @@ use Illuminate\Validation\Validator;
 
 class UpdateTicketTypeRequest extends FormRequest
 {
+    use NormalizesDateTimeInputs;
+
+    protected function prepareForValidation(): void
+    {
+        $this->normalizeDateTimeFields(['sales_start_at', 'sales_end_at']);
+    }
+
     public function authorize(): bool
     {
         $user = $this->user();
@@ -67,12 +76,14 @@ class UpdateTicketTypeRequest extends FormRequest
                 'sometimes',
                 'required',
                 'date',
+                new Iso8601DateTimeWithOffset,
             ],
 
             'sales_end_at' => [
                 'sometimes',
                 'required',
                 'date',
+                new Iso8601DateTimeWithOffset,
             ],
 
             'is_active' => [

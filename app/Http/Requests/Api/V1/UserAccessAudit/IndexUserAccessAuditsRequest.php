@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Api\V1\UserAccessAudit;
 
 use App\Models\UserAccessAudit;
+use App\Rules\JalaliDateRule;
+use App\Support\JalaliDate;
 use Carbon\Carbon;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -25,8 +27,8 @@ class IndexUserAccessAuditsRequest extends FormRequest
                 'string',
                 Rule::in(UserAccessAudit::EVENT_TYPES),
             ],
-            'date_from' => ['sometimes', 'date'],
-            'date_to' => ['sometimes', 'date'],
+            'date_from' => ['sometimes', new JalaliDateRule],
+            'date_to' => ['sometimes', new JalaliDateRule],
         ];
     }
 
@@ -42,7 +44,10 @@ class IndexUserAccessAuditsRequest extends FormRequest
                 return;
             }
 
-            if (Carbon::parse($this->input('date_to'))->lt(Carbon::parse($this->input('date_from')))) {
+            $dateFrom = JalaliDate::toGregorianDate($this->input('date_from'));
+            $dateTo = JalaliDate::toGregorianDate($this->input('date_to'));
+
+            if (Carbon::parse($dateTo)->lt(Carbon::parse($dateFrom))) {
                 $validator->errors()->add(
                     'date_to',
                     'The end date must be on or after the start date.'

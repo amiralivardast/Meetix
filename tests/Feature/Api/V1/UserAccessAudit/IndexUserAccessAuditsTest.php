@@ -79,8 +79,8 @@ class IndexUserAccessAuditsTest extends UserAccessAuditTestCase
             'actor_id' => $actor->id,
             'subject_id' => $subject->id,
             'event_type' => UserAccessAudit::EVENT_ORGANIZER_REQUEST_APPROVED,
-            'date_from' => '2026-03-01',
-            'date_to' => '2026-03-31',
+            'date_from' => '1404-12-10',
+            'date_to' => '1405-01-20',
         ]))
             ->assertOk()
             ->assertJsonPath('meta.total', 1)
@@ -91,14 +91,31 @@ class IndexUserAccessAuditsTest extends UserAccessAuditTestCase
     {
         $actor = $this->makeUser(UserRole::ADMIN);
         $subject = $this->makeUser();
-        $included = $this->makeAudit($actor, $subject, createdAt: '2026-04-10 12:00:00');
-        $this->makeAudit($actor, $subject, createdAt: '2026-04-12 12:00:00');
+        $included = $this->makeAudit($actor, $subject, createdAt: '2026-12-10 12:00:00');
+        $this->makeAudit($actor, $subject, createdAt: '2026-12-12 12:00:00');
         $this->actingAs($actor);
 
-        $this->getJson('/api/v1/admin/user-access-audits?date_to=2026-04-10')
+        $this->getJson('/api/v1/admin/user-access-audits?date_to=1405-09-19')
             ->assertOk()
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('data.0.id', $included->id);
+    }
+
+    public function test_audit_date_range_filters_accept_jalali_dates_with_persian_digits(): void
+    {
+        $actor = $this->makeUser(UserRole::ADMIN);
+        $subject = $this->makeUser();
+        $matching = $this->makeAudit($actor, $subject, createdAt: '2026-12-10 12:00:00');
+        $this->makeAudit($actor, $subject, createdAt: '2026-12-11 12:00:00');
+        $this->actingAs($actor);
+
+        $this->getJson('/api/v1/admin/user-access-audits?'.http_build_query([
+            'date_from' => '۱۴۰۵-۰۹-۱۹',
+            'date_to' => '1405-09-19',
+        ]))
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $matching->id);
     }
 
     public function test_audit_history_survives_soft_deletion_of_actor_and_subject(): void
@@ -128,8 +145,8 @@ class IndexUserAccessAuditsTest extends UserAccessAuditTestCase
             'invalid start date' => [['date_from' => 'not-a-date'], 'date_from'],
             'invalid end date' => [['date_to' => 'not-a-date'], 'date_to'],
             'end date before start date' => [[
-                'date_from' => '2026-04-11',
-                'date_to' => '2026-04-10',
+                'date_from' => '1405-01-22',
+                'date_to' => '1405-01-21',
             ], 'date_to'],
         ];
     }

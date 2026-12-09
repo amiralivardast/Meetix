@@ -4,6 +4,7 @@ namespace App\Http\Requests\Api\V1\Event;
 
 use App\Enums\EventStatus;
 use App\Models\Event;
+use App\Rules\JalaliDateRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -28,8 +29,8 @@ class IndexEventsRequest extends FormRequest
             'search' => ['sometimes', 'string', 'max:255'],
             'category_id' => ['sometimes', 'integer'],
             'location' => ['sometimes', 'string', 'max:255'],
-            'start_from' => ['sometimes', 'date'],
-            'start_to' => ['sometimes', 'date'],
+            'start_from' => ['sometimes', new JalaliDateRule],
+            'start_to' => ['sometimes', new JalaliDateRule],
             'status' => ['sometimes', 'string', Rule::enum(EventStatus::class)],
             'organizer_id' => ['sometimes', 'integer'],
         ];

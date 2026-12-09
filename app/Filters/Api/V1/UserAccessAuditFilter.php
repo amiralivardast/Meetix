@@ -2,6 +2,7 @@
 
 namespace App\Filters\Api\V1;
 
+use App\Support\JalaliDate;
 use Illuminate\Database\Eloquent\Builder;
 
 class UserAccessAuditFilter
@@ -23,11 +24,19 @@ class UserAccessAuditFilter
             )
             ->when(
                 isset($filters['date_from']),
-                fn (Builder $query) => $query->whereDate('created_at', '>=', $filters['date_from'])
+                fn (Builder $query) => $query->whereDate(
+                    'created_at',
+                    '>=',
+                    JalaliDate::toGregorianDate($filters['date_from'])
+                )
             )
             ->when(
                 isset($filters['date_to']),
-                fn (Builder $query) => $query->whereDate('created_at', '<=', $filters['date_to'])
+                fn (Builder $query) => $query->whereDate(
+                    'created_at',
+                    '<=',
+                    JalaliDate::toGregorianDate($filters['date_to'])
+                )
             );
     }
 }

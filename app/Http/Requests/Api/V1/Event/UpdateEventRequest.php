@@ -2,14 +2,23 @@
 
 namespace App\Http\Requests\Api\V1\Event;
 
+use App\Http\Requests\Api\V1\Concerns\NormalizesDateTimeInputs;
 use App\Http\Requests\Api\V1\Event\Concerns\ValidatesEventTicketTypes;
+use App\Rules\Iso8601DateTimeWithOffset;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class UpdateEventRequest extends FormRequest
 {
+    use NormalizesDateTimeInputs;
     use ValidatesEventTicketTypes;
+
+    protected function prepareForValidation(): void
+    {
+        $this->normalizeDateTimeFields(['start_at', 'end_at']);
+        $this->normalizeNestedDateTimeFields('ticket_types', ['sales_start_at', 'sales_end_at']);
+    }
 
     public function authorize(): bool
     {
@@ -29,8 +38,8 @@ class UpdateEventRequest extends FormRequest
             'title' => ['sometimes', 'required', 'string', 'min:3', 'max:255'],
             'description' => ['sometimes', 'required', 'string'],
             'location' => ['sometimes', 'required', 'string', 'max:255'],
-            'start_at' => ['sometimes', 'required', 'date', 'after:now'],
-            'end_at' => ['sometimes', 'required', 'date'],
+            'start_at' => ['sometimes', 'required', 'date', new Iso8601DateTimeWithOffset, 'after:now'],
+            'end_at' => ['sometimes', 'required', 'date', new Iso8601DateTimeWithOffset],
 
             'ticket_types' => ['sometimes', 'required', 'array', 'min:1'],
             'ticket_types.*.id' => [
@@ -43,10 +52,11 @@ class UpdateEventRequest extends FormRequest
             'ticket_types.*.description' => ['nullable', 'string'],
             'ticket_types.*.price' => ['required', 'integer', 'min:0'],
             'ticket_types.*.capacity' => ['required', 'integer', 'min:1'],
-            'ticket_types.*.sales_start_at' => ['required', 'date'],
+            'ticket_types.*.sales_start_at' => ['required', 'date', new Iso8601DateTimeWithOffset],
             'ticket_types.*.sales_end_at' => [
                 'required',
                 'date',
+                new Iso8601DateTimeWithOffset,
                 'after:ticket_types.*.sales_start_at',
             ],
             'ticket_types.*.is_active' => ['sometimes', 'boolean'],
@@ -58,6 +68,10 @@ class UpdateEventRequest extends FormRequest
         return [
             function (Validator $validator) {
                 $this->validateExistingTicketTypeNames($validator);
+
+                if ($validator->errors()->hasAny(['start_at', 'end_at'])) {
+                    return;
+                }
 
                 $event = $this->route('event');
 
