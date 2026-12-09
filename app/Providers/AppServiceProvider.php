@@ -10,6 +10,7 @@ use App\Policies\CategoryPolicy;
 use App\Policies\TicketPolicy;
 use App\Policies\UserAccessAuditPolicy;
 use App\Policies\UserPolicy;
+use Illuminate\Auth\Notifications\ResetPassword as ResetPasswordNotification;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
@@ -30,6 +31,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        ResetPasswordNotification::createUrlUsing(function (User $user, string $token): string {
+            $frontendUrl = rtrim((string) config('services.frontend_url'), '/');
+            $query = http_build_query([
+                'token' => $token,
+                'email' => $user->getEmailForPasswordReset(),
+            ]);
+
+            return "{$frontendUrl}/reset-password?{$query}";
+        });
+
         VerifyEmail::createUrlUsing(function (User $user): string {
             return URL::temporarySignedRoute(
                 'api.v1.verification.verify',

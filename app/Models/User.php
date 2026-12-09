@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use App\Notifications\QueuedPasswordReset;
 use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -120,5 +121,15 @@ class User extends Authenticatable implements MustVerifyEmail
     public function hasVerifiedContact(): bool
     {
         return $this->hasVerifiedEmail() || $this->phone_verified_at !== null;
+    }
+
+    /**
+     * Queue the password reset email so mail provider failures cannot affect the API response.
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify(new QueuedPasswordReset($token));
     }
 }

@@ -6,16 +6,22 @@ use App\Actions\V1\Auth\ChangePassword;
 use App\Actions\V1\Auth\LoginUser;
 use App\Actions\V1\Auth\LogoutUser;
 use App\Actions\V1\Auth\RegisterUser;
+use App\Actions\V1\Auth\RequestPasswordResetLink;
+use App\Actions\V1\Auth\ResetPassword as ResetPasswordAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Auth\ChangePasswordRequest;
 use App\Http\Requests\Api\V1\Auth\LoginRequest;
 use App\Http\Requests\Api\V1\Auth\RegisterRequest;
+use App\Http\Requests\Api\V1\Auth\RequestPasswordResetLinkRequest;
+use App\Http\Requests\Api\V1\Auth\ResetPasswordRequest;
 use App\Http\Requests\Api\V1\User\UpdateProfileRequest;
 use App\Http\Resources\Api\V1\Auth\AuthResponseResource;
 use App\Http\Resources\Api\V1\UserResource;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
@@ -113,6 +119,38 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Password updated successfully. Please sign in again.',
+        ]);
+    }
+
+    public function requestPasswordResetLink(
+        RequestPasswordResetLinkRequest $request,
+        RequestPasswordResetLink $action
+    ): JsonResponse {
+        $action->execute($request->validated('email'));
+
+        return response()->json([
+            'message' => 'If the email address is eligible for password reset, instructions will be sent.',
+        ], 202);
+    }
+
+    public function resetPassword(
+        ResetPasswordRequest $request,
+        ResetPasswordAction $action
+    ): JsonResponse {
+        $status = $action->execute(
+            $request->validated('email'),
+            $request->validated('token'),
+            $request->validated('password')
+        );
+
+        if ($status !== Password::PASSWORD_RESET) {
+            throw ValidationException::withMessages([
+                'token' => ['This password reset link is invalid or has expired.'],
+            ]);
+        }
+
+        return response()->json([
+            'message' => 'Password has been reset successfully. Please sign in again.',
         ]);
     }
 }

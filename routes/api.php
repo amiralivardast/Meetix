@@ -28,6 +28,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->middleware('throttle:5,1')
         ->name('login');
 
+    Route::post('/forgot-password', [AuthController::class, 'requestPasswordResetLink'])
+        ->middleware('throttle:5,1')
+        ->name('password.email');
+
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])
+        ->middleware('throttle:5,1')
+        ->name('password.update');
+
     Route::get('/email/verify/{id}/{hash}', [
         UserVerificationController::class,
         'verifyEmail',
