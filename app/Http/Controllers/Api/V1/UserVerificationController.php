@@ -8,10 +8,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\User\RequestPhoneVerificationRequest;
 use App\Http\Requests\Api\V1\User\VerifyPhoneNumberRequest;
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 
 class UserVerificationController extends Controller
 {
@@ -19,11 +20,9 @@ class UserVerificationController extends Controller
     {
         $user = User::query()->findOrFail($id);
 
-        abort_unless(
-            hash_equals(sha1($user->getEmailForVerification()), $hash),
-            403,
-            'This email verification link is invalid.'
-        );
+        if (! hash_equals(sha1($user->getEmailForVerification()), $hash)) {
+            throw new ApiErrorException(ApiErrorCode::EMAIL_VERIFICATION_LINK_INVALID);
+        }
 
         if (! $user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
             event(new Verified($user));
@@ -78,9 +77,7 @@ class UserVerificationController extends Controller
         abort_unless($user instanceof User, 401);
 
         if (! $action->execute($user, $request->validated('code'))) {
-            throw ValidationException::withMessages([
-                'code' => ['The verification code is invalid, expired, or has reached its attempt limit.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::PHONE_VERIFICATION_CODE_INVALID, 'code');
         }
 
         return response()->json([

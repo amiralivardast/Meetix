@@ -3,7 +3,8 @@
 namespace App\Actions\V1\Event;
 
 use App\Models\Event;
-use Illuminate\Validation\ValidationException;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 
 class SyncEventTicketTypes
 {
@@ -18,19 +19,17 @@ class SyncEventTicketTypes
                     ->find($ticketType['id']);
 
                 if (! $model) {
-                    throw ValidationException::withMessages([
-                        'ticket_types' => [
-                            'A ticket type does not belong to this event.',
-                        ],
-                    ]);
+                    throw ApiErrorException::forField(
+                        ApiErrorCode::TICKET_TYPES_UNAVAILABLE,
+                        'ticket_types'
+                    );
                 }
 
                 if ($ticketType['capacity'] < $model->reserved_quantity) {
-                    throw ValidationException::withMessages([
-                        'ticket_types' => [
-                            'Capacity cannot be lower than reserved quantity.',
-                        ],
-                    ]);
+                    throw ApiErrorException::forField(
+                        ApiErrorCode::TICKET_CAPACITY_BELOW_RESERVED,
+                        'ticket_types'
+                    );
                 }
 
                 $model->update([

@@ -6,8 +6,9 @@ use App\Enums\OrganizerRequestStatus;
 use App\Enums\UserRole;
 use App\Models\OrganizerRequest;
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class CreateOrganizerRequest
 {
@@ -17,15 +18,11 @@ class CreateOrganizerRequest
             $user = User::query()->lockForUpdate()->findOrFail($user->id);
 
             if ($user->role !== UserRole::CUSTOMER) {
-                throw ValidationException::withMessages([
-                    'role' => ['Only customers can request organizer access.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::ORGANIZER_REQUEST_CUSTOMER_ONLY, 'role');
             }
 
             if ($user->phone_verified_at === null) {
-                throw ValidationException::withMessages([
-                    'phone' => ['Verify your phone number before requesting organizer access.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::ORGANIZER_PHONE_NOT_VERIFIED, 'phone');
             }
 
             $hasPendingRequest = OrganizerRequest::query()
@@ -34,9 +31,7 @@ class CreateOrganizerRequest
                 ->exists();
 
             if ($hasPendingRequest) {
-                throw ValidationException::withMessages([
-                    'request' => ['You already have a pending organizer request.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::ORGANIZER_REQUEST_ALREADY_PENDING, 'request');
             }
 
             return OrganizerRequest::create([

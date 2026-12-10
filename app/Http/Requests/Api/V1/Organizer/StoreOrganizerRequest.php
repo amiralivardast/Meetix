@@ -3,13 +3,12 @@
 namespace App\Http\Requests\Api\V1\Organizer;
 
 use Illuminate\Foundation\Http\FormRequest;
-use App\Models\OrganizerRequest;
 
 class StoreOrganizerRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('create', OrganizerRequest::class) ?? false;
+        return $this->user() !== null;
     }
 
     public function rules(): array

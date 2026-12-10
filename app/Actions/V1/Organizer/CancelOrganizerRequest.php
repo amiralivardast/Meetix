@@ -4,8 +4,9 @@ namespace App\Actions\V1\Organizer;
 
 use App\Enums\OrganizerRequestStatus;
 use App\Models\OrganizerRequest;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class CancelOrganizerRequest
 {
@@ -18,11 +19,7 @@ class CancelOrganizerRequest
                 ->findOrFail($organizerRequest->id);
 
             if ($organizerRequest->status !== OrganizerRequestStatus::PENDING) {
-                throw ValidationException::withMessages([
-                    'organizer_request' => [
-                        'Only pending organizer requests can be cancelled.',
-                    ],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::ORGANIZER_REQUEST_NOT_CANCELLABLE, 'organizer_request');
             }
 
             // Update fields directly to avoid mass-assignment issues.

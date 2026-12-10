@@ -8,13 +8,15 @@ use App\Enums\EventSubmissionType;
 use App\Models\Event;
 use App\Models\EventSubmission;
 use App\Models\User;
-use Illuminate\Validation\ValidationException;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 
 class SubmitEventUpdateForReview
 {
     public function __construct(
         private readonly BuildEventSubmissionSnapshot $buildSnapshot,
-        private readonly UpdateEventSubmission $updateSubmission
+        private readonly UpdateEventSubmission $updateSubmission,
+        private readonly EnsureEventCategoryIsActive $ensureCategoryIsActive
     ) {}
 
     public function execute(
@@ -23,6 +25,10 @@ class SubmitEventUpdateForReview
         array $data,
         ?array $ticketTypes
     ): EventSubmission {
+        if (isset($data['category_id'])) {
+            $this->ensureCategoryIsActive->execute((int) $data['category_id']);
+        }
+
         $pendingSubmission = $event->submissions()
             ->where('status', EventSubmissionStatus::PENDING)
             ->lockForUpdate()
@@ -39,9 +45,7 @@ class SubmitEventUpdateForReview
         }
 
         if ($pendingSubmission) {
-            throw ValidationException::withMessages([
-                'event' => ['This event already has a pending submission.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::EVENT_ALREADY_HAS_PENDING_SUBMISSION, 'event');
         }
 
         $previousSnapshot = $event->status === EventStatus::REJECTED
@@ -78,9 +82,10 @@ class SubmitEventUpdateForReview
             ! $pendingSubmission ||
             $pendingSubmission->type !== EventSubmissionType::CREATE
         ) {
-            throw ValidationException::withMessages([
-                'event' => ['The pending event submission was not found.'],
-            ]);
+            throw ApiErrorException::forField(
+                ApiErrorCode::PENDING_EVENT_SUBMISSION_NOT_FOUND,
+                'event'
+            );
         }
 
         $snapshot = $this->buildSnapshot->execute(

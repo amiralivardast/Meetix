@@ -4,7 +4,6 @@ namespace App\Http\Requests\Api\V1\Booking;
 
 use App\Models\Booking;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreBookingRequest extends FormRequest
 {
@@ -22,7 +21,6 @@ class StoreBookingRequest extends FormRequest
                 'required',
                 'string',
                 'distinct:strict',
-                Rule::exists('ticket_types', 'ulid'),
             ],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100'],
         ];

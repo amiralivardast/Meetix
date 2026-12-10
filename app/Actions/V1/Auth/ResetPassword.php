@@ -3,6 +3,8 @@
 namespace App\Actions\V1\Auth;
 
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Auth\Events\PasswordReset as PasswordResetEvent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -10,7 +12,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 class ResetPassword
 {
@@ -62,9 +63,7 @@ class ResetPassword
                     || ! $lockedUser->hasVerifiedEmail()
                     || $lockedUser->email !== $email
                 ) {
-                    throw ValidationException::withMessages([
-                        'token' => ['This password reset link is invalid or has expired.'],
-                    ]);
+                    throw ApiErrorException::forField(ApiErrorCode::PASSWORD_RESET_LINK_INVALID, 'token');
                 }
 
                 $lockedUser->forceFill([

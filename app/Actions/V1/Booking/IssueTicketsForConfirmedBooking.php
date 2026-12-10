@@ -9,11 +9,12 @@ use App\Models\Booking;
 use App\Models\BookingItem;
 use App\Models\Event;
 use App\Models\Ticket;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class IssueTicketsForConfirmedBooking
 {
@@ -36,13 +37,12 @@ class IssueTicketsForConfirmedBooking
                 ->firstOrFail();
 
             if ($booking->status !== BookingStatus::CONFIRMED) {
-                throw new ConflictHttpException(
-                    'Tickets can only be issued for a confirmed booking.'
-                );
+                throw new ApiErrorException(ApiErrorCode::BOOKING_NOT_CONFIRMED);
             }
             if (! $booking->user?->hasVerifiedContact()) {
-                throw new ConflictHttpException(
-                    'Tickets can only be issued after verifying an email address or phone number.'
+                throw new ApiErrorException(
+                    ApiErrorCode::CONTACT_NOT_VERIFIED,
+                    'Verify your email address or phone number before ticket issuance.'
                 );
             }
 
@@ -73,9 +73,7 @@ class IssueTicketsForConfirmedBooking
                         $event->end_at->lessThanOrEqualTo(now())
                     )
                 ) {
-                    throw new ConflictHttpException(
-                        'Tickets cannot be issued for an unavailable or ended event.'
-                    );
+                    throw new ApiErrorException(ApiErrorCode::EVENT_NOT_AVAILABLE_FOR_TICKET_ISSUANCE);
                 }
 
                 for ($number = $existingTickets->count(); $number < $item->quantity; $number++) {

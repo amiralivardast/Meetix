@@ -7,9 +7,29 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class ApiErrorResponse
 {
-    public static function badRequest(string $message = 'The request is invalid.'): JsonResponse
+    /**
+     * @param  array<string, mixed>  $details
+     * @param  array<string, string>  $headers
+     */
+    public static function forCode(
+        ApiErrorCode $code,
+        ?string $message = null,
+        array $details = [],
+        ?int $status = null,
+        array $headers = []
+    ): JsonResponse {
+        return self::make(
+            $code,
+            $message ?? $code->defaultMessage(),
+            $details,
+            $status,
+            $headers
+        );
+    }
+
+    public static function badRequest(?string $message = null): JsonResponse
     {
-        return self::make(ApiErrorCode::BAD_REQUEST, $message);
+        return self::forCode(ApiErrorCode::BAD_REQUEST, $message);
     }
 
     /**
@@ -17,76 +37,70 @@ class ApiErrorResponse
      */
     public static function validation(
         array $fieldErrors,
-        string $message = 'The submitted data is invalid.'
+        ?string $message = null
     ): JsonResponse {
         return self::make(
             ApiErrorCode::VALIDATION_FAILED,
-            $message,
+            $message ?? ApiErrorCode::VALIDATION_FAILED->defaultMessage(),
             ['fields' => $fieldErrors]
         );
     }
 
-    public static function unauthenticated(string $message = 'Unauthenticated.'): JsonResponse
+    public static function unauthenticated(?string $message = null): JsonResponse
     {
-        return self::make(ApiErrorCode::UNAUTHENTICATED, $message);
+        return self::forCode(ApiErrorCode::UNAUTHENTICATED, $message);
     }
 
-    public static function forbidden(string $message = 'You are not allowed to perform this action.'): JsonResponse
+    public static function forbidden(?string $message = null): JsonResponse
     {
-        return self::make(ApiErrorCode::FORBIDDEN, $message);
+        return self::forCode(ApiErrorCode::FORBIDDEN, $message);
     }
 
-    public static function notFound(string $message = 'The requested resource was not found.'): JsonResponse
+    public static function notFound(?string $message = null): JsonResponse
     {
-        return self::make(ApiErrorCode::NOT_FOUND, $message);
+        return self::forCode(ApiErrorCode::NOT_FOUND, $message);
     }
 
     public static function eventNotFound(): JsonResponse
     {
-        return self::make(ApiErrorCode::EVENT_NOT_FOUND, 'Event not found.');
+        return self::forCode(ApiErrorCode::EVENT_NOT_FOUND);
     }
 
     public static function methodNotAllowed(
-        string $message = 'The HTTP method is not allowed for this endpoint.'
+        ?string $message = null
     ): JsonResponse {
-        return self::make(ApiErrorCode::METHOD_NOT_ALLOWED, $message);
+        return self::forCode(ApiErrorCode::METHOD_NOT_ALLOWED, $message);
     }
 
-    public static function conflict(string $message = 'The request conflicts with the current resource state.'): JsonResponse
+    public static function conflict(?string $message = null): JsonResponse
     {
-        return self::make(ApiErrorCode::CONFLICT, $message);
+        return self::forCode(ApiErrorCode::CONFLICT, $message);
     }
 
-    public static function gone(string $message = 'The requested resource is no longer available.'): JsonResponse
+    public static function gone(?string $message = null): JsonResponse
     {
-        return self::make(ApiErrorCode::GONE, $message);
+        return self::forCode(ApiErrorCode::GONE, $message);
     }
 
     public static function businessRuleViolation(
-        string $message = 'The requested operation cannot be completed.'
+        ?string $message = null
     ): JsonResponse {
-        return self::make(ApiErrorCode::BUSINESS_RULE_VIOLATION, $message);
+        return self::forCode(ApiErrorCode::BUSINESS_RULE_VIOLATION, $message);
     }
 
-    public static function tooManyRequests(string $message = 'Too many requests.'): JsonResponse
+    public static function tooManyRequests(?string $message = null): JsonResponse
     {
-        return self::make(ApiErrorCode::TOO_MANY_REQUESTS, $message);
+        return self::forCode(ApiErrorCode::TOO_MANY_REQUESTS, $message);
     }
 
     public static function internalServerError(): JsonResponse
     {
-        return self::make(
-            ApiErrorCode::INTERNAL_SERVER_ERROR,
-            'An unexpected error occurred.'
-        );
+        return self::forCode(ApiErrorCode::INTERNAL_SERVER_ERROR);
     }
 
     public static function serviceUnavailable(): JsonResponse
     {
-        return self::make(
-            ApiErrorCode::SERVICE_UNAVAILABLE,
-            'The service is temporarily unavailable.'
-        );
+        return self::forCode(ApiErrorCode::SERVICE_UNAVAILABLE);
     }
 
     public static function fromHttpException(HttpExceptionInterface $exception): JsonResponse
@@ -94,36 +108,27 @@ class ApiErrorResponse
         $status = $exception->getStatusCode();
 
         [$code, $message] = match ($status) {
-            400 => [ApiErrorCode::BAD_REQUEST, 'The request is invalid.'],
-            401 => [ApiErrorCode::UNAUTHENTICATED, 'Unauthenticated.'],
-            403 => [
-                ApiErrorCode::FORBIDDEN,
-                $exception->getMessage() ?: 'You are not allowed to perform this action.',
-            ],
-            404 => [ApiErrorCode::NOT_FOUND, 'The requested resource was not found.'],
-            405 => [
-                ApiErrorCode::METHOD_NOT_ALLOWED,
-                'The HTTP method is not allowed for this endpoint.',
-            ],
-            409 => [ApiErrorCode::CONFLICT, $exception->getMessage()],
-            410 => [ApiErrorCode::GONE, 'The requested resource is no longer available.'],
-            422 => [
-                ApiErrorCode::BUSINESS_RULE_VIOLATION,
-                'The requested operation cannot be completed.',
-            ],
-            429 => [ApiErrorCode::TOO_MANY_REQUESTS, 'Too many requests.'],
-            503 => [ApiErrorCode::SERVICE_UNAVAILABLE, 'The service is temporarily unavailable.'],
-            default => [
-                $status >= 500
-                    ? ApiErrorCode::INTERNAL_SERVER_ERROR
-                    : ApiErrorCode::BAD_REQUEST,
-                $status >= 500
-                    ? 'An unexpected error occurred.'
-                    : 'The request could not be completed.',
-            ],
+            400 => [ApiErrorCode::BAD_REQUEST, null],
+            401 => [ApiErrorCode::UNAUTHENTICATED, null],
+            403 => [ApiErrorCode::FORBIDDEN, $exception->getMessage() ?: null],
+            404 => [ApiErrorCode::NOT_FOUND, null],
+            405 => [ApiErrorCode::METHOD_NOT_ALLOWED, null],
+            409 => [ApiErrorCode::CONFLICT, $exception->getMessage() ?: null],
+            410 => [ApiErrorCode::GONE, null],
+            422 => [ApiErrorCode::BUSINESS_RULE_VIOLATION, null],
+            429 => [ApiErrorCode::TOO_MANY_REQUESTS, null],
+            503 => [ApiErrorCode::SERVICE_UNAVAILABLE, null],
+            default => $status >= 500
+                ? [ApiErrorCode::INTERNAL_SERVER_ERROR, null]
+                : [ApiErrorCode::BAD_REQUEST, null],
         };
 
-        return self::make($code, $message, status: $status, headers: $exception->getHeaders());
+        return self::forCode(
+            $code,
+            $message,
+            status: $status,
+            headers: $exception->getHeaders()
+        );
     }
 
     /**

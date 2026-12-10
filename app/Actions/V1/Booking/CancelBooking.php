@@ -5,8 +5,9 @@ namespace App\Actions\V1\Booking;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\Event;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class CancelBooking
 {
@@ -26,9 +27,7 @@ class CancelBooking
                 ->firstOrFail();
 
             if ($booking->status !== BookingStatus::PENDING) {
-                throw ValidationException::withMessages([
-                    'booking' => ['Only pending bookings can be cancelled.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::BOOKING_NOT_CANCELLABLE, 'booking');
             }
 
             if ($booking->expires_at?->lessThanOrEqualTo(now())) {

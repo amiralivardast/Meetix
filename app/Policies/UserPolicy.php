@@ -42,10 +42,7 @@ class UserPolicy
 
     public function adminUpdate(User $user, User $targetUser): bool
     {
-        return $user->role->hasAdminAccess()
-            && ($targetUser->role !== UserRole::PLATFORM_OWNER || $user->role === UserRole::PLATFORM_OWNER)
-            && ($targetUser->role !== UserRole::ADMIN || $user->role === UserRole::PLATFORM_OWNER)
-            && $user->id !== $targetUser->id;
+        return $user->role->hasAdminAccess();
     }
 
     public function delete(User $user, User $targetUser): bool

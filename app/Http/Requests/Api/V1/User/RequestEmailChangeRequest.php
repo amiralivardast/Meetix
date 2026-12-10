@@ -5,7 +5,6 @@ namespace App\Http\Requests\Api\V1\User;
 use App\Models\User;
 use App\Rules\RejectReservedEmailDomain;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class RequestEmailChangeRequest extends FormRequest
 {
@@ -27,9 +26,6 @@ class RequestEmailChangeRequest extends FormRequest
                 'email',
                 'max:255',
                 new RejectReservedEmailDomain,
-                Rule::notIn([$user->email]),
-                Rule::unique('users', 'email')->ignore($user),
-                Rule::unique('users', 'pending_email')->ignore($user),
             ],
             'role' => ['prohibited'],
             'status' => ['prohibited'],

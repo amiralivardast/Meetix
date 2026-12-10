@@ -9,10 +9,10 @@ use App\Models\Event;
 use App\Models\EventImage;
 use App\Models\EventSubmission;
 use App\Models\User;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Throwable;
 
 class ReviewEvent
@@ -53,31 +53,23 @@ class ReviewEvent
                     ->findOrFail($submission->id);
 
                 if ($approved && $submission->submitted_by === $admin->id) {
-                    throw new AuthorizationException('You cannot approve your own event submission.');
+                    throw new ApiErrorException(ApiErrorCode::EVENT_SELF_APPROVAL_FORBIDDEN);
                 }
 
                 if ($submission->status === EventSubmissionStatus::CANCELLED) {
-                    throw ValidationException::withMessages([
-                        'submission' => ['This submission was cancelled with its event.'],
-                    ]);
+                    throw ApiErrorException::forField(ApiErrorCode::EVENT_SUBMISSION_NOT_ACTIONABLE, 'submission');
                 }
 
                 if ($submission->status !== EventSubmissionStatus::PENDING) {
-                    throw ValidationException::withMessages([
-                        'submission' => ['This submission has already been reviewed.'],
-                    ]);
+                    throw ApiErrorException::forField(ApiErrorCode::EVENT_SUBMISSION_NOT_ACTIONABLE, 'submission');
                 }
 
                 if ($approved && $event->status === EventStatus::CANCELLED) {
-                    throw ValidationException::withMessages([
-                        'event' => ['A cancelled event cannot be approved.'],
-                    ]);
+                    throw ApiErrorException::forField(ApiErrorCode::EVENT_SUBMISSION_NOT_ACTIONABLE, 'event');
                 }
 
                 if ($approved && $event->status === EventStatus::COMPLETED) {
-                    throw ValidationException::withMessages([
-                        'event' => ['A completed event cannot be updated.'],
-                    ]);
+                    throw ApiErrorException::forField(ApiErrorCode::EVENT_SUBMISSION_NOT_ACTIONABLE, 'event');
                 }
 
                 $approvalTime = now();
@@ -94,9 +86,7 @@ class ReviewEvent
                         $proposedEndAt->lessThanOrEqualTo($approvalTime)
                     )
                 ) {
-                    throw ValidationException::withMessages([
-                        'event' => ['An event cannot be approved after it has started or ended.'],
-                    ]);
+                    throw ApiErrorException::forField(ApiErrorCode::EVENT_SUBMISSION_NOT_ACTIONABLE, 'event');
                 }
 
                 if ($approved) {
@@ -218,9 +208,7 @@ class ReviewEvent
         array &$publishedPendingImagePaths
     ): array {
         if (count($imageUlids) !== count(array_unique($imageUlids))) {
-            throw ValidationException::withMessages([
-                'images' => ['The event submission contains duplicate images.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::DUPLICATE_SUBMISSION_IMAGES, 'images');
         }
 
         $images = $event->images()
@@ -234,9 +222,7 @@ class ReviewEvent
             ->keyBy('ulid');
 
         if ($images->count() !== count($imageUlids)) {
-            throw ValidationException::withMessages([
-                'images' => ['One or more submitted images are no longer available.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::SUBMISSION_IMAGES_UNAVAILABLE, 'images');
         }
 
         $pendingPaths = $images

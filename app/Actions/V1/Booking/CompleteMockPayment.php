@@ -6,9 +6,9 @@ use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Booking;
 use App\Models\Payment;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class CompleteMockPayment
 {
@@ -28,15 +28,13 @@ class CompleteMockPayment
             $payment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
             if ($payment->booking_id !== $booking->id || $payment->status !== PaymentStatus::PENDING) {
-                throw new ConflictHttpException('This payment cannot be completed.');
+                throw new ApiErrorException(ApiErrorCode::PAYMENT_NOT_COMPLETABLE);
             }
             if ($booking->status !== BookingStatus::PENDING || $booking->expires_at?->lessThanOrEqualTo(now())) {
-                throw new ConflictHttpException('This booking is no longer payable.');
+                throw new ApiErrorException(ApiErrorCode::BOOKING_NOT_PAYABLE);
             }
             if ($succeeds && ! $booking->user?->hasVerifiedContact()) {
-                throw ValidationException::withMessages([
-                    'contact' => ['Verify your email address or phone number before purchasing tickets.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::CONTACT_NOT_VERIFIED, 'contact');
             }
 
             if (! $succeeds) {

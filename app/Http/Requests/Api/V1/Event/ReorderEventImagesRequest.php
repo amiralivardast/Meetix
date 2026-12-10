@@ -19,7 +19,7 @@ class ReorderEventImagesRequest extends FormRequest
     {
         return [
             'image_ulids' => ['required', 'array', 'min:1', 'max:5'],
-            'image_ulids.*' => ['required', 'string', 'distinct'],
+            'image_ulids.*' => ['required', 'string'],
         ];
     }
 }

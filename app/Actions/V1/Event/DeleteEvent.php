@@ -6,8 +6,9 @@ use App\Enums\EventStatus;
 use App\Enums\EventSubmissionStatus;
 use App\Models\Event;
 use App\Models\EventSubmission;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class DeleteEvent
 {
@@ -26,19 +27,11 @@ class DeleteEvent
                 ->findOrFail($event->id);
 
             if ($event->status === EventStatus::COMPLETED) {
-                throw ValidationException::withMessages([
-                    'event' => [
-                        'Completed events cannot be cancelled.',
-                    ],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::EVENT_NOT_CANCELLABLE, 'event');
             }
 
             if ($event->start_at->lessThanOrEqualTo(now())) {
-                throw ValidationException::withMessages([
-                    'event' => [
-                        'Events cannot be cancelled after they have started.',
-                    ],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::EVENT_NOT_CANCELLABLE, 'event');
             }
 
             $pendingSubmissions = EventSubmission::query()

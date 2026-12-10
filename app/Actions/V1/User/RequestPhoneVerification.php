@@ -4,9 +4,10 @@ namespace App\Actions\V1\User;
 
 use App\Models\PhoneVerificationCode;
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 class RequestPhoneVerification
@@ -18,15 +19,11 @@ class RequestPhoneVerification
     public function execute(User $user): ?string
     {
         if (! $user->phone) {
-            throw ValidationException::withMessages([
-                'phone' => ['Add a phone number before requesting verification.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::PHONE_REQUIRED, 'phone');
         }
 
         if ($user->phone_verified_at !== null) {
-            throw ValidationException::withMessages([
-                'phone' => ['This phone number is already verified.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::PHONE_ALREADY_VERIFIED, 'phone');
         }
 
         $apiKey = config('services.sms_ir.api_key');
@@ -57,9 +54,7 @@ class RequestPhoneVerification
                 ->findOrFail($user->id);
 
             if (! $lockedUser->phone || $lockedUser->phone_verified_at !== null) {
-                throw ValidationException::withMessages([
-                    'phone' => ['This phone number cannot be verified.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::PHONE_NOT_VERIFIABLE, 'phone');
             }
 
             PhoneVerificationCode::query()

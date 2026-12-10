@@ -3,8 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Enums\UserStatus;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Closure;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -28,9 +29,7 @@ class EnsureUserIsActive
                 $token->delete();
             }
 
-            throw new AuthorizationException(
-                'You do not have permission to access this resource.'
-            );
+            throw new ApiErrorException(ApiErrorCode::ACCOUNT_INACTIVE);
         }
 
         return $next($request);

@@ -6,8 +6,9 @@ use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Models\UserAccessAudit;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class UpdateUserAccess
 {
@@ -30,9 +31,7 @@ class UpdateUserAccess
                 || $actor->status !== UserStatus::ACTIVE
                 || $actor->is($target)
             ) {
-                throw ValidationException::withMessages([
-                    'user' => ['You are not allowed to change this account.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::USER_ACCESS_CHANGE_NOT_ALLOWED, 'user');
             }
 
             $user = User::query()
@@ -43,9 +42,7 @@ class UpdateUserAccess
                 ($user->role === UserRole::PLATFORM_OWNER && $actor->role !== UserRole::PLATFORM_OWNER)
                 || ($user->role === UserRole::ADMIN && $actor->role !== UserRole::PLATFORM_OWNER)
             ) {
-                throw ValidationException::withMessages([
-                    'user' => ['Administrator accounts cannot be changed through user management.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::ADMIN_ACCOUNT_PROTECTED, 'user');
             }
 
             $role = array_key_exists('role', $attributes)
@@ -55,9 +52,7 @@ class UpdateUserAccess
                 $actor->role !== UserRole::PLATFORM_OWNER &&
                 in_array($role, [UserRole::ADMIN, UserRole::PLATFORM_OWNER], true)
             ) {
-                throw ValidationException::withMessages([
-                    'role' => ['Only a platform owner can assign administrator access.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::PLATFORM_OWNER_REQUIRED, 'role');
             }
             $status = array_key_exists('status', $attributes)
                 ? UserStatus::from($attributes['status'])
@@ -67,9 +62,7 @@ class UpdateUserAccess
                 in_array($role, [UserRole::ADMIN, UserRole::PLATFORM_OWNER], true)
                 && $status === UserStatus::SUSPENDED
             ) {
-                throw ValidationException::withMessages([
-                    'status' => ['An administrator account must remain active.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::ADMIN_MUST_REMAIN_ACTIVE, 'status');
             }
 
             $roleChanged = $role !== $user->role;

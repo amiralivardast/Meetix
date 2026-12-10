@@ -42,9 +42,7 @@ class EventSubmissionPolicy
             return Response::deny('You are not authorized to approve event submissions.');
         }
 
-        return $submission->submitted_by !== $user->id
-            ? Response::allow()
-            : Response::deny('You cannot approve your own event submission.');
+        return Response::allow();
     }
 
     public function rejectAny(User $user): Response

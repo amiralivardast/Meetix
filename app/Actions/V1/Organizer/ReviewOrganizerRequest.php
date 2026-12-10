@@ -8,8 +8,9 @@ use App\Enums\UserRole;
 use App\Models\OrganizerRequest;
 use App\Models\User;
 use App\Models\UserAccessAudit;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class ReviewOrganizerRequest
 {
@@ -38,16 +39,12 @@ class ReviewOrganizerRequest
                 ->findOrFail($organizerRequest->id);
 
             if ($organizerRequest->status !== OrganizerRequestStatus::PENDING) {
-                throw ValidationException::withMessages([
-                    'request' => ['This request has already been reviewed.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::ORGANIZER_REQUEST_ALREADY_REVIEWED, 'request');
             }
 
             if ($status === OrganizerRequestStatus::APPROVED) {
                 if ($requestOwner->role !== UserRole::CUSTOMER) {
-                    throw ValidationException::withMessages([
-                        'user' => ['This user is no longer eligible for organizer approval.'],
-                    ]);
+                    throw ApiErrorException::forField(ApiErrorCode::ORGANIZER_USER_NOT_ELIGIBLE, 'user');
                 }
             }
 

@@ -8,10 +8,10 @@ use App\Models\Booking;
 use App\Models\Event;
 use App\Models\TicketType;
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class CreateBooking
 {
@@ -22,9 +22,7 @@ class CreateBooking
     public function execute(User $user, Event $event, array $data): Booking
     {
         if (! $user->hasVerifiedContact()) {
-            throw ValidationException::withMessages([
-                'contact' => ['Verify your email address or phone number before purchasing tickets.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::CONTACT_NOT_VERIFIED, 'contact');
         }
 
         $this->expirePendingBookings->execute($event->id);
@@ -37,9 +35,7 @@ class CreateBooking
                 $event->status !== EventStatus::PUBLISHED ||
                 $event->start_at->lessThanOrEqualTo($now)
             ) {
-                throw ValidationException::withMessages([
-                    'event' => ['This event is not available for booking.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::EVENT_NOT_BOOKABLE, 'event');
             }
 
             $hasPendingBooking = Booking::query()
@@ -49,18 +45,18 @@ class CreateBooking
                 ->exists();
 
             if ($hasPendingBooking) {
-                throw new ConflictHttpException(
-                    'You already have a pending booking for this event.'
-                );
+                throw new ApiErrorException(ApiErrorCode::PENDING_BOOKING_EXISTS);
             }
 
             $items = collect($data['items'] ?? []);
             $ticketTypeUlids = $items->pluck('ticket_type_ulid')->all();
 
             if (count($ticketTypeUlids) !== count(array_unique($ticketTypeUlids))) {
-                throw ValidationException::withMessages([
-                    'items' => ['A ticket type can only appear once in a booking.'],
-                ]);
+                throw ApiErrorException::forField(
+                    ApiErrorCode::VALIDATION_FAILED,
+                    'items',
+                    'A ticket type can only appear once in a booking.'
+                );
             }
 
             $ticketTypes = $event->ticketTypes()
@@ -71,9 +67,7 @@ class CreateBooking
                 ->keyBy('ulid');
 
             if ($ticketTypes->count() !== count($ticketTypeUlids)) {
-                throw ValidationException::withMessages([
-                    'items' => ['One or more ticket types are unavailable for this event.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::TICKET_TYPES_UNAVAILABLE, 'items');
             }
 
             $totalAmount = 0;
@@ -89,34 +83,34 @@ class CreateBooking
                     $ticketType->sales_start_at->isFuture() ||
                     $ticketType->sales_end_at->lessThanOrEqualTo($now)
                 ) {
-                    throw ValidationException::withMessages([
-                        'items' => ["Ticket type '{$ticketType->name}' is not currently on sale."],
-                    ]);
+                    throw ApiErrorException::forField(
+                        ApiErrorCode::TICKET_TYPE_NOT_ON_SALE,
+                        'items',
+                        "Ticket type '{$ticketType->name}' is not currently on sale."
+                    );
                 }
 
                 $availableQuantity = $ticketType->capacity - $ticketType->reserved_quantity;
 
                 if ($quantity > $availableQuantity) {
-                    throw ValidationException::withMessages([
-                        'items' => ["There are not enough tickets available for '{$ticketType->name}'."],
-                    ]);
+                    throw ApiErrorException::forField(
+                        ApiErrorCode::INSUFFICIENT_TICKET_INVENTORY,
+                        'items',
+                        "There are not enough tickets available for '{$ticketType->name}'."
+                    );
                 }
 
                 if (
                     $ticketType->price > 0 &&
                     $quantity > intdiv(PHP_INT_MAX, $ticketType->price)
                 ) {
-                    throw ValidationException::withMessages([
-                        'items' => ['The booking total exceeds the supported amount.'],
-                    ]);
+                    throw ApiErrorException::forField(ApiErrorCode::BOOKING_AMOUNT_LIMIT_EXCEEDED, 'items');
                 }
 
                 $subtotal = $ticketType->price * $quantity;
 
                 if ($subtotal > PHP_INT_MAX - $totalAmount) {
-                    throw ValidationException::withMessages([
-                        'items' => ['The booking total exceeds the supported amount.'],
-                    ]);
+                    throw ApiErrorException::forField(ApiErrorCode::BOOKING_AMOUNT_LIMIT_EXCEEDED, 'items');
                 }
 
                 $totalAmount += $subtotal;

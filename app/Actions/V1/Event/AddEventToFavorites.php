@@ -5,8 +5,9 @@ namespace App\Actions\V1\Event;
 use App\Enums\EventStatus;
 use App\Models\Event;
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class AddEventToFavorites
 {
@@ -21,9 +22,11 @@ class AddEventToFavorites
                 $event->status !== EventStatus::PUBLISHED
                 || ! $event->ticketTypes()->where('is_active', true)->exists()
             ) {
-                throw ValidationException::withMessages([
-                    'event' => ['Only public events with active ticket types can be favorited.'],
-                ]);
+                throw ApiErrorException::forField(
+                    ApiErrorCode::VALIDATION_FAILED,
+                    'event',
+                    'Only public events with active ticket types can be favorited.'
+                );
             }
 
             return DB::table('event_favorites')->insertOrIgnore([

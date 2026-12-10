@@ -12,6 +12,8 @@ use App\Http\Requests\Api\V1\Booking\StoreBookingRequest;
 use App\Http\Resources\Api\V1\BookingResource;
 use App\Models\Booking;
 use App\Models\Event;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorResponse;
 use Illuminate\Http\Request;
 
 class BookingController extends Controller
@@ -93,25 +95,19 @@ class BookingController extends Controller
         $booking->refresh()->load(['event', 'items.ticketType']);
 
         if ($booking->status !== BookingStatus::PENDING) {
-            $message = match ($booking->status) {
-                BookingStatus::EXPIRED => 'This booking has expired and cannot be cancelled.',
-                BookingStatus::CANCELLED => 'This booking is no longer active.',
-                default => 'Only pending bookings can be cancelled.',
-            };
-
-            return response()->json([
-                'message' => $message,
-                'data' => new BookingResource($booking),
-            ], 409);
+            return ApiErrorResponse::forCode(
+                ApiErrorCode::BOOKING_NOT_CANCELLABLE,
+                details: ['data' => (new BookingResource($booking))->resolve()]
+            );
         }
 
         $booking = $action->execute($booking);
 
         if ($booking->status === BookingStatus::EXPIRED) {
-            return response()->json([
-                'message' => 'This booking has expired and cannot be cancelled.',
-                'data' => new BookingResource($booking),
-            ], 409);
+            return ApiErrorResponse::forCode(
+                ApiErrorCode::BOOKING_NOT_CANCELLABLE,
+                details: ['data' => (new BookingResource($booking))->resolve()]
+            );
         }
 
         return response()->json([

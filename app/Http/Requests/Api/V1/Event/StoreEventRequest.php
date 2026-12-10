@@ -31,7 +31,7 @@ class StoreEventRequest extends FormRequest
             'category_id' => [
                 'required',
                 'integer',
-                Rule::exists('categories', 'id')->where('is_active', true),
+                Rule::exists('categories', 'id'),
             ],
 
             'title' => ['required', 'string', 'min:3', 'max:255'],
@@ -39,7 +39,7 @@ class StoreEventRequest extends FormRequest
             'location' => ['required', 'string', 'max:255'],
             'start_at' => ['required', 'date', new Iso8601DateTimeWithOffset, 'after:now'],
             'end_at' => ['required', 'date', new Iso8601DateTimeWithOffset, 'after:start_at'],
-            'images' => ['sometimes', 'array', 'max:5'],
+            'images' => ['sometimes', 'array'],
             'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
 
             ...$this->ticketTypeRules(),

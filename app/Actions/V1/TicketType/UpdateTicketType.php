@@ -4,8 +4,9 @@ namespace App\Actions\V1\TicketType;
 
 use App\Models\Event;
 use App\Models\TicketType;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class UpdateTicketType
 {
@@ -30,11 +31,7 @@ class UpdateTicketType
                 isset($data['capacity']) &&
                 $data['capacity'] < $ticketType->reserved_quantity
             ) {
-                throw ValidationException::withMessages([
-                    'capacity' => [
-                        'Capacity cannot be lower than reserved quantity.',
-                    ],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::TICKET_CAPACITY_BELOW_RESERVED, 'capacity');
             }
 
             $ticketType->update($data);

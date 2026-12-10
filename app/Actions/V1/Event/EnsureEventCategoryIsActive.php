@@ -3,7 +3,8 @@
 namespace App\Actions\V1\Event;
 
 use App\Models\Category;
-use Illuminate\Validation\ValidationException;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 
 class EnsureEventCategoryIsActive
 {
@@ -14,9 +15,7 @@ class EnsureEventCategoryIsActive
             ->find($categoryId);
 
         if (! $category || ! $category->is_active) {
-            throw ValidationException::withMessages([
-                'category_id' => ['The selected category is not active.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::EVENT_CATEGORY_INACTIVE, 'category_id');
         }
 
         return $category;

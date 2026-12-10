@@ -4,7 +4,8 @@ namespace App\Actions\V1\TicketType;
 
 use App\Enums\EventStatus;
 use App\Models\Event;
-use Illuminate\Validation\ValidationException;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 
 class EnsureEventAllowsTicketTypeChanges
 {
@@ -14,11 +15,7 @@ class EnsureEventAllowsTicketTypeChanges
             EventStatus::CANCELLED,
             EventStatus::COMPLETED,
         ], true)) {
-            throw ValidationException::withMessages([
-                'event' => [
-                    'Ticket types cannot be changed for cancelled or completed events.',
-                ],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::TICKET_TYPE_CHANGES_NOT_ALLOWED, 'event');
         }
     }
 }

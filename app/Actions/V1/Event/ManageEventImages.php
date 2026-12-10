@@ -8,11 +8,11 @@ use App\Models\Event;
 use App\Models\EventImage;
 use App\Models\EventSubmission;
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 class ManageEventImages
@@ -115,7 +115,7 @@ class ManageEventImages
                 ->first();
 
             if (! $lockedImage) {
-                throw new NotFoundHttpException('Event image not found.');
+                throw new ApiErrorException(ApiErrorCode::EVENT_IMAGE_NOT_FOUND);
             }
 
             $submission = $this->pendingSubmission($lockedEvent);
@@ -140,7 +140,7 @@ class ManageEventImages
             $imageUlids = $this->submissionImageUlids($submission, $lockedEvent);
 
             if (! in_array($lockedImage->ulid, $imageUlids, true)) {
-                throw new NotFoundHttpException('Event image not found.');
+                throw new ApiErrorException(ApiErrorCode::EVENT_IMAGE_NOT_FOUND);
             }
 
             $submission->snapshot = [
@@ -243,9 +243,7 @@ class ManageEventImages
             EventStatus::CANCELLED,
             EventStatus::COMPLETED,
         ], true)) {
-            throw ValidationException::withMessages([
-                'event' => ['This event cannot be edited in its current status.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::EVENT_NOT_EDITABLE, 'event');
         }
 
         return $lockedEvent;
@@ -276,9 +274,7 @@ class ManageEventImages
     private function ensureGalleryLimit(int $currentCount, int $newCount): void
     {
         if ($currentCount + $newCount > 5) {
-            throw ValidationException::withMessages([
-                'images' => ['An event can have at most 5 images.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::EVENT_IMAGE_LIMIT_EXCEEDED, 'images');
         }
     }
 
@@ -308,17 +304,16 @@ class ManageEventImages
             || array_diff($currentImageUlids, $requestedImageUlids) !== []
             || array_diff($requestedImageUlids, $currentImageUlids) !== []
         ) {
-            throw ValidationException::withMessages([
-                'image_ulids' => ['Provide each image in this event gallery exactly once.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::EVENT_IMAGE_ORDER_INVALID, 'image_ulids');
         }
     }
 
     private function throwPendingSubmissionConflict(): never
     {
-        throw ValidationException::withMessages([
-            'event' => ['Resolve the pending event submission before managing images directly.'],
-        ]);
+        throw ApiErrorException::forField(
+            ApiErrorCode::PENDING_SUBMISSION_MUST_BE_RESOLVED,
+            'event'
+        );
     }
 
     /**

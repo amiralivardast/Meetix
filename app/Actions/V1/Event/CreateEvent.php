@@ -6,6 +6,8 @@ use App\Enums\EventStatus;
 use App\Models\Event;
 use App\Models\EventSubmission;
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -41,6 +43,13 @@ class CreateEvent
                 $ticketTypes = $data['ticket_types'];
                 $imageFiles = $data['images'] ?? [];
                 unset($data['ticket_types'], $data['images']);
+
+                if (count($imageFiles) > 5) {
+                    throw ApiErrorException::forField(
+                        ApiErrorCode::EVENT_IMAGE_LIMIT_EXCEEDED,
+                        'images'
+                    );
+                }
 
                 $slug = $this->generateSlug->execute(Str::slug($data['title']));
 

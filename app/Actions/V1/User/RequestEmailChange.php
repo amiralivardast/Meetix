@@ -4,10 +4,11 @@ namespace App\Actions\V1\User;
 
 use App\Models\User;
 use App\Notifications\VerifyPendingEmail;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Validation\ValidationException;
 
 class RequestEmailChange
 {
@@ -19,9 +20,7 @@ class RequestEmailChange
                 ->findOrFail($user->getKey());
 
             if ($lockedUser->email === $pendingEmail) {
-                throw ValidationException::withMessages([
-                    'email' => ['The new email must be different from your current email.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::EMAIL_UNCHANGED, 'email');
             }
 
             $emailIsInUse = User::withTrashed()
@@ -33,9 +32,7 @@ class RequestEmailChange
                 ->exists();
 
             if ($emailIsInUse) {
-                throw ValidationException::withMessages([
-                    'email' => ['The email has already been taken.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::EMAIL_ALREADY_IN_USE, 'email');
             }
 
             $lockedUser->pending_email = $pendingEmail;

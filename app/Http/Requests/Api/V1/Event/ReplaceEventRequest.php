@@ -31,7 +31,7 @@ class ReplaceEventRequest extends FormRequest
             'category_id' => [
                 'required',
                 'integer',
-                Rule::exists('categories', 'id')->where('is_active', true),
+                Rule::exists('categories', 'id'),
             ],
 
             'title' => ['required', 'string', 'min:3', 'max:255'],

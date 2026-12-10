@@ -4,8 +4,9 @@ namespace App\Actions\V1\Auth;
 
 use App\Enums\UserStatus;
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
 
 class LoginUser
 {
@@ -17,15 +18,11 @@ class LoginUser
             ! $user ||
             ! Hash::check($credentials['password'], $user->password)
         ) {
-            throw ValidationException::withMessages([
-                'email' => ['The provided credentials are incorrect.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::INVALID_CREDENTIALS, 'email');
         }
 
         if ($user->status !== UserStatus::ACTIVE) {
-            throw ValidationException::withMessages([
-                'email' => ['Your account is not active.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::ACCOUNT_INACTIVE, 'email');
         }
 
         $token = $user->createToken(

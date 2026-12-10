@@ -3,8 +3,9 @@
 namespace App\Actions\V1\Event;
 
 use App\Models\Event;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 class BuildEventSubmissionSnapshot
 {
@@ -102,11 +103,10 @@ class BuildEventSubmissionSnapshot
             ->pluck('id');
 
         if ($submittedIds->count() !== $ownedIds->count()) {
-            throw ValidationException::withMessages([
-                'ticket_types' => [
-                    'One or more ticket types do not belong to this event.',
-                ],
-            ]);
+            throw ApiErrorException::forField(
+                ApiErrorCode::TICKET_TYPES_UNAVAILABLE,
+                'ticket_types'
+            );
         }
     }
 }

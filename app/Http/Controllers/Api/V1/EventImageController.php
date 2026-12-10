@@ -11,6 +11,8 @@ use App\Http\Resources\Api\V1\EventImageResource;
 use App\Http\Resources\Api\V1\EventSubmissionResource;
 use App\Models\Event;
 use App\Models\EventImage;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -19,14 +21,20 @@ class EventImageController extends Controller
 {
     public function show(EventImage $eventImage): BinaryFileResponse
     {
-        abort_if($eventImage->event_submission_id === null, 404);
+        if ($eventImage->event_submission_id === null) {
+            throw new ApiErrorException(ApiErrorCode::EVENT_IMAGE_NOT_FOUND);
+        }
 
         $submission = $eventImage->submission;
-        abort_if($submission === null, 404);
+        if ($submission === null) {
+            throw new ApiErrorException(ApiErrorCode::EVENT_IMAGE_NOT_FOUND);
+        }
         $this->authorize('view', $submission);
 
         $path = Storage::disk('local')->path($eventImage->path);
-        abort_unless(is_file($path), 404);
+        if (! is_file($path)) {
+            throw new ApiErrorException(ApiErrorCode::EVENT_IMAGE_NOT_FOUND);
+        }
 
         return response()->file($path, [
             'Cache-Control' => 'private, no-store',

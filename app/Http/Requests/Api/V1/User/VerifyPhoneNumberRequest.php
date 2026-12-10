@@ -14,7 +14,7 @@ class VerifyPhoneNumberRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'code' => ['required', 'string', 'regex:/^\d{6}$/'],
+            'code' => ['required', 'string'],
         ];
     }
 }

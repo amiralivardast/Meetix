@@ -12,6 +12,8 @@ use App\Http\Requests\Api\V1\TicketType\UpdateTicketTypeRequest;
 use App\Http\Resources\Api\V1\TicketTypeResource;
 use App\Models\Event;
 use App\Models\TicketType;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -24,13 +26,13 @@ class TicketTypeController extends Controller
 
         $event = Event::where('slug', $event)->first();
 
-        abort_if(! $event, 404, 'Event not found.');
+        if (! $event) {
+            throw new ApiErrorException(ApiErrorCode::EVENT_NOT_FOUND);
+        }
 
-        abort_unless(
-            Gate::allows('view', $event),
-            404,
-            'Event not found.'
-        );
+        if (! Gate::allows('view', $event)) {
+            throw new ApiErrorException(ApiErrorCode::EVENT_NOT_FOUND);
+        }
 
         $query = $event->ticketTypes()->getQuery();
 

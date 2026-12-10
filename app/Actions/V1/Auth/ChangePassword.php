@@ -3,9 +3,10 @@
 namespace App\Actions\V1\Auth;
 
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
 
 class ChangePassword
 {
@@ -17,9 +18,7 @@ class ChangePassword
                 ->findOrFail($user->id);
 
             if (! Hash::check($currentPassword, $lockedUser->password)) {
-                throw ValidationException::withMessages([
-                    'current_password' => ['The current password is incorrect.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::CURRENT_PASSWORD_INVALID, 'current_password');
             }
 
             $lockedUser->password = $newPassword;

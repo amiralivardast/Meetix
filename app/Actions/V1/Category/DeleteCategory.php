@@ -3,8 +3,9 @@
 namespace App\Actions\V1\Category;
 
 use App\Models\Category;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class DeleteCategory
 {
@@ -16,11 +17,7 @@ class DeleteCategory
                 ->findOrFail($category->id);
 
             if ($category->events()->exists()) {
-                throw ValidationException::withMessages([
-                    'category' => [
-                        'Categories with associated events cannot be deleted.',
-                    ],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::CATEGORY_IN_USE, 'category');
             }
 
             $category->delete();

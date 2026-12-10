@@ -3,8 +3,9 @@
 namespace App\Actions\V1\Category;
 
 use App\Models\Category;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class UpdateCategory
 {
@@ -36,11 +37,7 @@ class UpdateCategory
                 && ! (bool) $data['is_active']
                 && $category->events()->exists()
             ) {
-                throw ValidationException::withMessages([
-                    'is_active' => [
-                        'This category cannot be deactivated because it has associated events.',
-                    ],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::CATEGORY_IN_USE, 'is_active');
             }
 
             $category->update($data);

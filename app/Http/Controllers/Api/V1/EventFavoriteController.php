@@ -8,6 +8,8 @@ use App\Enums\EventStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\EventResource;
 use App\Models\Event;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Http\Request;
 
 class EventFavoriteController extends Controller
@@ -38,7 +40,9 @@ class EventFavoriteController extends Controller
             ->whereHas('ticketTypes', fn ($query) => $query->where('is_active', true))
             ->first();
 
-        abort_if(! $event, 404, 'Event not found.');
+        if (! $event) {
+            throw new ApiErrorException(ApiErrorCode::EVENT_NOT_FOUND);
+        }
 
         $this->authorize('favorite', $event);
 

@@ -4,8 +4,9 @@ namespace App\Actions\V1\TicketType;
 
 use App\Models\Event;
 use App\Models\TicketType;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class DeleteTicketType
 {
@@ -25,11 +26,7 @@ class DeleteTicketType
                 ->firstOrFail();
 
             if ($ticketType->bookingItems()->exists()) {
-                throw ValidationException::withMessages([
-                    'ticket_type' => [
-                        'Cannot delete a ticket type that has bookings.',
-                    ],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::TICKET_TYPE_HAS_BOOKINGS, 'ticket_type');
             }
 
             $ticketType->delete();

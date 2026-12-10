@@ -20,10 +20,11 @@ use App\Http\Requests\Api\V1\User\UpdateProfileRequest;
 use App\Http\Resources\Api\V1\Auth\AuthResponseResource;
 use App\Http\Resources\Api\V1\UserResource;
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
@@ -156,9 +157,7 @@ class AuthController extends Controller
         );
 
         if ($status !== Password::PASSWORD_RESET) {
-            throw ValidationException::withMessages([
-                'token' => ['This password reset link is invalid or has expired.'],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::PASSWORD_RESET_LINK_INVALID, 'token');
         }
 
         return response()->json([

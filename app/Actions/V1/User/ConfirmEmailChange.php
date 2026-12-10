@@ -3,8 +3,9 @@
 namespace App\Actions\V1\User;
 
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class ConfirmEmailChange
 {
@@ -19,11 +20,9 @@ class ConfirmEmailChange
                 ->findOrFail($user->getKey());
             $pendingEmail = $lockedUser->pending_email;
 
-            abort_unless(
-                $pendingEmail !== null && hash_equals(sha1($pendingEmail), $hash),
-                403,
-                'This email change link is invalid or has expired.'
-            );
+            if ($pendingEmail === null || ! hash_equals(sha1($pendingEmail), $hash)) {
+                throw new ApiErrorException(ApiErrorCode::EMAIL_CHANGE_LINK_INVALID);
+            }
 
             $emailIsInUse = User::withTrashed()
                 ->whereKeyNot($lockedUser->getKey())
@@ -31,9 +30,7 @@ class ConfirmEmailChange
                 ->exists();
 
             if ($emailIsInUse) {
-                throw ValidationException::withMessages([
-                    'email' => ['This email address is no longer available.'],
-                ]);
+                throw ApiErrorException::forField(ApiErrorCode::EMAIL_NO_LONGER_AVAILABLE, 'email');
             }
 
             $oldEmail = $lockedUser->email;

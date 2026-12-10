@@ -5,6 +5,8 @@ namespace App\Http\Requests\Api\V1\TicketType;
 use App\Enums\EventStatus;
 use App\Http\Requests\Api\V1\Concerns\NormalizesDateTimeInputs;
 use App\Models\TicketType;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use App\Rules\Iso8601DateTimeWithOffset;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
@@ -33,9 +35,7 @@ class StoreTicketTypeRequest extends FormRequest
             EventStatus::CANCELLED,
             EventStatus::COMPLETED,
         ], true)) {
-            throw new AuthorizationException(
-                'Ticket types cannot be changed for cancelled or completed events.'
-            );
+            throw ApiErrorException::forField(ApiErrorCode::TICKET_TYPE_CHANGES_NOT_ALLOWED, 'event');
         }
 
         return true;

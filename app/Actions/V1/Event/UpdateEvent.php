@@ -6,8 +6,9 @@ use App\Enums\EventStatus;
 use App\Models\Event;
 use App\Models\EventSubmission;
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class UpdateEvent
 {
@@ -54,11 +55,7 @@ class UpdateEvent
             EventStatus::CANCELLED,
             EventStatus::COMPLETED,
         ], true)) {
-            throw ValidationException::withMessages([
-                'event' => [
-                    'This event cannot be edited in its current status.',
-                ],
-            ]);
+            throw ApiErrorException::forField(ApiErrorCode::EVENT_NOT_EDITABLE, 'event');
         }
     }
 }

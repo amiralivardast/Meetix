@@ -32,7 +32,7 @@ class UpdateEventRequest extends FormRequest
                 'sometimes',
                 'required',
                 'integer',
-                Rule::exists('categories', 'id')->where('is_active', true),
+                Rule::exists('categories', 'id'),
             ],
 
             'title' => ['sometimes', 'required', 'string', 'min:3', 'max:255'],
