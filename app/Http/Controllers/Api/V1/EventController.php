@@ -18,6 +18,7 @@ use App\Http\Resources\Api\V1\EventSubmissionResource;
 use App\Models\Event;
 use App\Models\EventSubmission;
 use App\Queries\Api\V1\Event\GetEventDetails;
+use App\Support\Api\ApiErrorResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -83,7 +84,9 @@ class EventController extends Controller
 
         $event = $getEventDetails->execute($event, $request->user());
 
-        abort_if(! $event, 404, 'Event not found.');
+        if (! $event) {
+            return ApiErrorResponse::eventNotFound();
+        }
 
         $this->authorize('view', $event);
 
