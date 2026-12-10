@@ -67,6 +67,8 @@ return [
 
     'timezone' => env('APP_TIMEZONE', 'Asia/Tehran'),
 
+    'currency_unit' => 'toman',
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

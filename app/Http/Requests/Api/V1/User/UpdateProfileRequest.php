@@ -3,12 +3,22 @@
 namespace App\Http\Requests\Api\V1\User;
 
 use App\Models\User;
+use App\Support\IranianPhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class UpdateProfileRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if ($this->exists('phone')) {
+            $this->merge([
+                'phone' => IranianPhoneNumber::normalize($this->input('phone')),
+            ]);
+        }
+    }
+
     public function authorize(): bool
     {
         $user = $this->user();

@@ -77,6 +77,38 @@ class UpdateProfileTest extends TestCase
         $this->assertNull($user->phone_verified_at);
     }
 
+    public static function acceptedIranianPhoneFormats(): array
+    {
+        return [
+            'local digits' => ['09123456789'],
+            'Persian digits' => ['۰۹۱۲۳۴۵۶۷۸۹'],
+            'Arabic digits' => ['٠٩١٢٣٤٥٦٧٨٩'],
+            'spaced local digits' => ['09 123 456 789'],
+            'hyphenated local digits' => ['09-123-456-789'],
+            'international plus prefix' => ['+98 912 345 6789'],
+            'international zero prefix' => ['0098-912-345-6789'],
+            'Persian digits with separators' => ['۰۹۱۲-۳۴۵ ۶۷۸۹'],
+        ];
+    }
+
+    #[DataProvider('acceptedIranianPhoneFormats')]
+    public function test_profile_update_normalizes_supported_iranian_phone_formats(
+        string $phone
+    ): void {
+        $user = User::factory()->create(['phone' => null]);
+        $token = $user->createToken('normalized-phone-update')->plainTextToken;
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/me', ['phone' => $phone])
+            ->assertOk()
+            ->assertJsonPath('data.phone', '09123456789');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'phone' => '09123456789',
+        ]);
+    }
+
     public function test_clearing_phone_is_allowed_and_resets_phone_verification(): void
     {
         $user = User::factory()->create([
@@ -152,7 +184,7 @@ class UpdateProfileTest extends TestCase
 
         $this->withToken($token)
             ->patchJson('/api/v1/me', [
-                'phone' => '09111111111',
+                'phone' => '+98 911-111-1111',
             ])
             ->assertOk()
             ->assertJsonPath('data.email_verified', true)
@@ -168,11 +200,10 @@ class UpdateProfileTest extends TestCase
     {
         return [
             'phone missing Iranian 09 prefix' => [['phone' => '9123456789'], 'phone', 'The phone field format is invalid.'],
-            'phone with Persian digits' => [['phone' => '۰۹۱۲۳۴۵۶۷۸۹'], 'phone', 'The phone field format is invalid.'],
             'phone too short' => [['phone' => '0912345678'], 'phone', 'The phone field format is invalid.'],
             'phone too long' => [['phone' => '091234567890'], 'phone', 'The phone field format is invalid.'],
             'phone contains non-digits' => [['phone' => '09abcdefgh1'], 'phone', 'The phone field format is invalid.'],
-            'phone already used' => [['phone' => '09222222222'], 'phone', 'The phone has already been taken.'],
+            'phone already used in international format' => [['phone' => '+98 922-222-2222'], 'phone', 'The phone has already been taken.'],
         ];
     }
 
