@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\AdminUserAccessAuditController;
 use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -30,11 +31,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->middleware('throttle:5,1')
         ->name('login');
 
-    Route::post('/forgot-password', [AuthController::class, 'requestPasswordResetLink'])
+    Route::post('/forgot-password', [AccountController::class, 'requestPasswordResetLink'])
         ->middleware('throttle:5,1')
         ->name('password.email');
 
-    Route::post('/reset-password', [AuthController::class, 'resetPassword'])
+    Route::post('/reset-password', [AccountController::class, 'resetPassword'])
         ->middleware('throttle:5,1')
         ->name('password.update');
 
@@ -82,7 +83,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         ->name('ticket-types.show');
 
     // Suspended users must still be able to close their accounts.
-    Route::delete('/me', [AuthController::class, 'deleteAccount'])
+    Route::delete('/me', [AccountController::class, 'deleteAccount'])
         ->middleware('auth:sanctum')
         ->name('me.delete');
 
@@ -92,17 +93,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout'])
             ->name('logout');
 
-        Route::get('/me', [AuthController::class, 'me'])
+        Route::get('/me', [AccountController::class, 'me'])
             ->name('me');
 
-        Route::patch('/me', [AuthController::class, 'updateProfile'])
+        Route::patch('/me', [AccountController::class, 'updateProfile'])
             ->name('me.update');
 
         Route::post('/me/email-change', [EmailChangeController::class, 'request'])
             ->middleware('throttle:3,1')
             ->name('me.email-change.request');
 
-        Route::put('/me/password', [AuthController::class, 'changePassword'])
+        Route::put('/me/password', [AccountController::class, 'changePassword'])
             ->middleware('throttle:5,1')
             ->name('me.password.update');
 
