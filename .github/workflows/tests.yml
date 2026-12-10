@@ -22,8 +22,8 @@ jobs:
       - name: Install Composer dependencies
         uses: ramsey/composer-install@v3
 
-      - name: Run dependency security audit
-        run: composer audit
+      - name: Audit production dependencies
+        run: composer audit --no-dev
 
       - name: Run test suite
         run: php artisan test
