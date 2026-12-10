@@ -108,7 +108,7 @@ class ShowTicketTypeTest extends TicketTypeTestCase
             $this->actingAs($this->makeUser($role));
             $this->getJson("/api/v1/ticket-types/{$ticketType->ulid}")
                 ->assertNotFound()
-                ->assertJsonPath('message', 'Ticket type not found.');
+                ->assertJsonPath('errors.0.code', 'NOT_FOUND');
         }
 
     }
@@ -120,13 +120,13 @@ class ShowTicketTypeTest extends TicketTypeTestCase
 
         $this->getJson("/api/v1/ticket-types/{$ticketType->ulid}")
             ->assertNotFound()
-            ->assertJsonPath('message', 'Ticket type not found.');
+            ->assertJsonPath('errors.0.code', 'NOT_FOUND');
     }
 
     public function test_missing_ticket_type_returns_not_found(): void
     {
         $this->getJson('/api/v1/ticket-types/01arz3ndektsv4rrffq69g5fav')
             ->assertNotFound()
-            ->assertJsonPath('message', 'Ticket type not found.');
+            ->assertJsonPath('errors.0.code', 'NOT_FOUND');
     }
 }

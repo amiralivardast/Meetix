@@ -32,10 +32,10 @@ class DeleteCategoryTest extends CategoryTestCase
         $message = 'You do not have permission to delete categories.';
         $this->deleteJson("/api/v1/categories/{$category->slug}")
             ->assertForbidden()
-            ->assertJsonPath('message', $message);
+            ->assertJsonPath('errors.0.message', $message);
         $this->deleteJson('/api/v1/categories/missing-category')
             ->assertForbidden()
-            ->assertJsonPath('message', $message);
+            ->assertJsonPath('errors.0.message', $message);
 
         $this->assertModelExists($category);
     }
@@ -59,9 +59,10 @@ class DeleteCategoryTest extends CategoryTestCase
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
         $this->deleteJson("/api/v1/categories/{$category->slug}")
-            ->assertUnprocessable()
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'CATEGORY_IN_USE')
             ->assertJsonPath(
-                'errors.category.0',
+                'errors.0.details.fields.category.0',
                 'Categories with associated events cannot be deleted.'
             );
 

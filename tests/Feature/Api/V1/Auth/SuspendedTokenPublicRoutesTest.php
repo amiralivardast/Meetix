@@ -82,8 +82,8 @@ class SuspendedTokenPublicRoutesTest extends TestCase
                 ->getJson($route)
                 ->assertForbidden()
                 ->assertJsonPath(
-                    'message',
-                    'You do not have permission to access this resource.'
+                    'errors.0.code',
+                    'ACCOUNT_INACTIVE'
                 );
 
             $this->assertDatabaseMissing('personal_access_tokens', [

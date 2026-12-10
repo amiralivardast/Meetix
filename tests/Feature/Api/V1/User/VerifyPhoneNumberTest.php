@@ -52,7 +52,8 @@ class VerifyPhoneNumberTest extends TestCase
         $this->withToken($token)
             ->postJson('/api/v1/me/phone-verification/verify', ['code' => '654321'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('code');
+            ->assertJsonPath('errors.0.code', 'PHONE_VERIFICATION_CODE_INVALID')
+            ->assertApiValidationErrors('code');
 
         $this->assertSame(1, $verificationCode->fresh()->attempts);
         $this->assertNull($user->fresh()->phone_verified_at);
@@ -72,7 +73,7 @@ class VerifyPhoneNumberTest extends TestCase
         $this->withToken($token)
             ->postJson('/api/v1/me/phone-verification/verify', ['code' => '123456'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('code');
+            ->assertApiValidationErrors('code');
 
         $this->assertSame(0, $verificationCode->fresh()->attempts);
         $this->assertNull($user->fresh()->phone_verified_at);
@@ -92,7 +93,7 @@ class VerifyPhoneNumberTest extends TestCase
         $this->withToken($token)
             ->postJson('/api/v1/me/phone-verification/verify', ['code' => '123456'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('code');
+            ->assertApiValidationErrors('code');
 
         $this->assertSame(5, $verificationCode->fresh()->attempts);
         $this->assertNull($user->fresh()->phone_verified_at);
@@ -111,7 +112,7 @@ class VerifyPhoneNumberTest extends TestCase
         $this->withToken($token)
             ->postJson('/api/v1/me/phone-verification/verify', ['code' => '123456'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('code');
+            ->assertApiValidationErrors('code');
 
         $this->assertNull($user->fresh()->phone_verified_at);
     }
@@ -135,7 +136,7 @@ class VerifyPhoneNumberTest extends TestCase
         $this->withToken($token)
             ->postJson('/api/v1/me/phone-verification/verify', ['code' => $code])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('code');
+            ->assertApiValidationErrors('code');
 
         $this->assertDatabaseCount('phone_verification_codes', 0);
         $this->assertNull($user->fresh()->phone_verified_at);
@@ -149,7 +150,8 @@ class VerifyPhoneNumberTest extends TestCase
         $this->withToken($token)
             ->postJson('/api/v1/me/phone-verification')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('phone');
+            ->assertJsonPath('errors.0.code', 'PHONE_REQUIRED')
+            ->assertApiValidationErrors('phone');
 
         $this->assertDatabaseCount('phone_verification_codes', 0);
     }
@@ -164,8 +166,9 @@ class VerifyPhoneNumberTest extends TestCase
 
         $this->withToken($token)
             ->postJson('/api/v1/me/phone-verification')
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('phone');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'PHONE_ALREADY_VERIFIED')
+            ->assertApiValidationErrors('phone');
 
         $this->assertDatabaseCount('phone_verification_codes', 0);
     }

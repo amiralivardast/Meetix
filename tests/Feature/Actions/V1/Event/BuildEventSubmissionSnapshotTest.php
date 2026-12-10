@@ -3,7 +3,8 @@
 namespace Tests\Feature\Actions\V1\Event;
 
 use App\Actions\V1\Event\BuildEventSubmissionSnapshot;
-use Illuminate\Validation\ValidationException;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Tests\Feature\Api\V1\Event\EventTestCase;
 
 class BuildEventSubmissionSnapshotTest extends EventTestCase
@@ -42,11 +43,12 @@ class BuildEventSubmissionSnapshotTest extends EventTestCase
                 [$payload]
             );
             $this->fail('A foreign event ticket type should be rejected.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(
-                'One or more ticket types do not belong to this event.',
-                $exception->errors()['ticket_types'][0]
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::TICKET_TYPES_UNAVAILABLE, $exception->errorCode);
+            $this->assertSame(409, $exception->errorCode->httpStatus());
+            $this->assertSame(['fields' => [
+                'ticket_types' => ['One or more ticket types are unavailable for this event.'],
+            ]], $exception->details);
         }
     }
 

@@ -41,7 +41,7 @@ class DeleteAccountTest extends TestCase
             ->deleteJson('/api/v1/me', ['current_password' => 'wrong-password'])
             ->assertUnprocessable()
             ->assertJsonPath(
-                'errors.current_password.0',
+                'errors.0.details.fields.current_password.0',
                 'The password is incorrect.'
             );
 
@@ -60,7 +60,7 @@ class DeleteAccountTest extends TestCase
             ->deleteJson('/api/v1/me', [])
             ->assertUnprocessable()
             ->assertJsonPath(
-                'errors.current_password.0',
+                'errors.0.details.fields.current_password.0',
                 'The current password field is required.'
             );
 

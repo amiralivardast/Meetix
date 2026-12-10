@@ -136,15 +136,15 @@ class IndexEventsTest extends EventTestCase
     {
         $response = $this->getJson('/api/v1/events?'.http_build_query($filters))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors($field);
+            ->assertApiValidationErrors($field);
 
         if ($field === 'status') {
-            $response->assertJsonPath('errors.status.0', 'The selected status is invalid.');
+            $response->assertJsonPath('errors.0.details.fields.status.0', 'The selected status is invalid.');
         }
 
         if (in_array($field, ['start_from', 'start_to'], true)) {
             $response->assertJsonPath(
-                "errors.{$field}.0",
+                "errors.0.details.fields.{$field}.0",
                 'The '.str_replace('_', ' ', $field).' must be a valid Jalali date in YYYY-MM-DD format.'
             );
         }
@@ -158,12 +158,12 @@ class IndexEventsTest extends EventTestCase
         $this->actingAs($organizer)
             ->getJson('/api/v1/my-events?status=unknown')
             ->assertUnprocessable()
-            ->assertJsonPath('errors.status.0', 'The selected status is invalid.');
+            ->assertJsonPath('errors.0.details.fields.status.0', 'The selected status is invalid.');
 
         $this->actingAs($admin)
             ->getJson('/api/v1/admin/events?status=unknown')
             ->assertUnprocessable()
-            ->assertJsonPath('errors.status.0', 'The selected status is invalid.');
+            ->assertJsonPath('errors.0.details.fields.status.0', 'The selected status is invalid.');
     }
 
     public function test_unauthorized_roles_are_rejected_before_event_filters_are_validated(): void
@@ -173,10 +173,10 @@ class IndexEventsTest extends EventTestCase
         $this->actingAs($customer)
             ->getJson('/api/v1/my-events?status=unknown')
             ->assertForbidden()
-            ->assertJsonPath('message', 'This action is unauthorized.');
+            ->assertJsonPath('errors.0.message', 'This action is unauthorized.');
 
         $this->getJson('/api/v1/admin/events?status=unknown')
             ->assertForbidden()
-            ->assertJsonPath('message', 'This action is unauthorized.');
+            ->assertJsonPath('errors.0.message', 'This action is unauthorized.');
     }
 }

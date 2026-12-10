@@ -158,7 +158,7 @@ class IndexUserAccessAuditsTest extends UserAccessAuditTestCase
 
         $this->getJson('/api/v1/admin/user-access-audits?'.http_build_query($filters))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors($field);
+            ->assertApiValidationErrors($field);
     }
 
     public function test_index_paginates_audit_entries(): void

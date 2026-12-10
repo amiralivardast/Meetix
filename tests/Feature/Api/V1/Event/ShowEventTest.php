@@ -38,13 +38,15 @@ class ShowEventTest extends EventTestCase
 
         $this->getJson("/api/v1/events/{$event->slug}")
             ->assertNotFound()
-            ->assertJsonPath('message', 'Event not found.');
+            ->assertJsonPath('errors.0.code', 'EVENT_NOT_FOUND')
+            ->assertJsonPath('errors.0.message', 'Event not found.');
 
         $customer = $this->makeUser(UserRole::CUSTOMER);
         $this->actingAs($customer)
             ->getJson("/api/v1/events/{$event->slug}")
             ->assertNotFound()
-            ->assertJsonPath('message', 'Event not found.');
+            ->assertJsonPath('errors.0.code', 'EVENT_NOT_FOUND')
+            ->assertJsonPath('errors.0.message', 'Event not found.');
 
         foreach ([$owner, $this->makeUser(UserRole::ADMIN)] as $manager) {
             $this->actingAs($manager)
@@ -91,7 +93,8 @@ class ShowEventTest extends EventTestCase
 
         $this->getJson("/api/v1/events/{$event->slug}")
             ->assertNotFound()
-            ->assertJsonPath('message', 'Event not found.');
+            ->assertJsonPath('errors.0.code', 'EVENT_NOT_FOUND')
+            ->assertJsonPath('errors.0.message', 'Event not found.');
 
         foreach ([$owner, $this->makeUser(UserRole::ADMIN)] as $manager) {
             $this->actingAs($manager);
@@ -109,12 +112,14 @@ class ShowEventTest extends EventTestCase
 
         $existingResponse = $this->getJson("/api/v1/events/{$event->slug}")
             ->assertNotFound()
-            ->assertJsonPath('message', 'Event not found.');
+            ->assertJsonPath('errors.0.code', 'EVENT_NOT_FOUND')
+            ->assertJsonPath('errors.0.message', 'Event not found.');
         $missingResponse = $this->getJson('/api/v1/events/missing-event')
             ->assertNotFound()
-            ->assertJsonPath('message', 'Event not found.');
+            ->assertJsonPath('errors.0.code', 'EVENT_NOT_FOUND')
+            ->assertJsonPath('errors.0.message', 'Event not found.');
 
-        $this->assertSame($existingResponse->json('message'), $missingResponse->json('message'));
+        $this->assertSame($existingResponse->json('errors.0'), $missingResponse->json('errors.0'));
     }
 
     public function test_owner_can_view_pending_event_and_admin_can_view_rejected_event(): void

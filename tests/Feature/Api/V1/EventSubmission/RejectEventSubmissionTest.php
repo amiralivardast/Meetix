@@ -115,7 +115,7 @@ class RejectEventSubmissionTest extends EventSubmissionTestCase
                 'rejection_reason' => $reason,
             ])
                 ->assertUnprocessable()
-                ->assertJsonPath('errors.rejection_reason.0', $message);
+                ->assertJsonPath('errors.0.details.fields.rejection_reason.0', $message);
 
             $this->assertDatabaseHas('event_submissions', ['id' => $submission->id, 'status' => 'pending']);
             $this->assertDatabaseHas('events', ['id' => $event->id, 'status' => 'pending']);
@@ -134,7 +134,7 @@ class RejectEventSubmissionTest extends EventSubmissionTestCase
             $this->actingAs($this->makeUser($role));
             $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [])
                 ->assertForbidden()
-                ->assertJsonPath('message', 'You are not authorized to reject event submissions.');
+                ->assertJsonPath('errors.0.message', 'You are not authorized to reject event submissions.');
         }
 
         $this->assertDatabaseHas('event_submissions', ['id' => $submission->id, 'status' => 'pending']);
@@ -154,8 +154,8 @@ class RejectEventSubmissionTest extends EventSubmissionTestCase
         $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [
             'rejection_reason' => 'Another rejection reason.',
         ])
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.submission.0', 'This submission has already been reviewed.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_SUBMISSION_NOT_ACTIONABLE');
     }
 
     public function test_cancelled_submission_cannot_be_rejected(): void
@@ -168,7 +168,7 @@ class RejectEventSubmissionTest extends EventSubmissionTestCase
         $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [
             'rejection_reason' => 'Cannot reject after cancellation.',
         ])
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.submission.0', 'This submission was cancelled with its event.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_SUBMISSION_NOT_ACTIONABLE');
     }
 }

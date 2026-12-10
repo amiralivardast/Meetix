@@ -8,7 +8,8 @@ use App\Enums\EventSubmissionStatus;
 use App\Enums\EventSubmissionType;
 use App\Enums\UserRole;
 use App\Models\EventSubmission;
-use Illuminate\Validation\ValidationException;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 
 class UpdateEventTest extends EventTestCase
 {
@@ -26,11 +27,9 @@ class UpdateEventTest extends EventTestCase
             );
 
             $this->fail('An event was reassigned to an inactive category.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(
-                'The selected category is not active.',
-                $exception->errors()['category_id'][0]
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::EVENT_CATEGORY_INACTIVE, $exception->errorCode);
+            $this->assertSame(422, $exception->errorCode->httpStatus());
         }
 
         $this->assertSame($event->category_id, $event->fresh()->category_id);
@@ -184,7 +183,7 @@ class UpdateEventTest extends EventTestCase
             'end_at' => now()->addDays(11)->toISOString(),
         ])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.end_at.0', 'The end date must be after the start date.');
+            ->assertJsonPath('errors.0.details.fields.end_at.0', 'The end date must be after the start date.');
 
         $this->assertSame(EventStatus::PUBLISHED, $event->fresh()->status);
     }
@@ -196,11 +195,11 @@ class UpdateEventTest extends EventTestCase
 
         $this->patchJson("/api/v1/events/{$event->slug}", ['start_at' => 'not-a-date'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('start_at');
+            ->assertApiValidationErrors('start_at');
 
         $this->patchJson("/api/v1/events/{$event->slug}", ['end_at' => 'not-a-date'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('end_at');
+            ->assertApiValidationErrors('end_at');
     }
 
     public function test_patch_rejects_event_datetime_without_timezone_offset(): void
@@ -213,7 +212,7 @@ class UpdateEventTest extends EventTestCase
         ])
             ->assertUnprocessable()
             ->assertJsonPath(
-                'errors.start_at.0',
+                'errors.0.details.fields.start_at.0',
                 'The start at must be an ISO 8601 date-time with a timezone offset.'
             );
     }
@@ -227,8 +226,9 @@ class UpdateEventTest extends EventTestCase
             $this->actingAs($owner);
 
             $this->patchJson("/api/v1/events/{$event->slug}", ['title' => 'Not editable'])
-                ->assertUnprocessable()
-                ->assertJsonPath('errors.event.0', 'This event cannot be edited in its current status.');
+                ->assertConflict()
+                ->assertJsonPath('errors.0.code', 'EVENT_NOT_EDITABLE')
+                ->assertJsonPath('errors.0.details.fields.event.0', 'This event cannot be edited in its current status.');
 
             $this->assertNotSame('Not editable', $event->fresh()->title);
         }
@@ -244,8 +244,9 @@ class UpdateEventTest extends EventTestCase
             $this->actingAs($admin);
 
             $this->patchJson("/api/v1/events/{$event->slug}", ['title' => 'Must stay unchanged'])
-                ->assertUnprocessable()
-                ->assertJsonPath('errors.event.0', 'This event cannot be edited in its current status.');
+                ->assertConflict()
+                ->assertJsonPath('errors.0.code', 'EVENT_NOT_EDITABLE')
+                ->assertJsonPath('errors.0.details.fields.event.0', 'This event cannot be edited in its current status.');
 
             $this->assertSame($originalTitle, $event->fresh()->title);
         }
@@ -258,7 +259,7 @@ class UpdateEventTest extends EventTestCase
 
         $this->patchJson("/api/v1/events/{$event->slug}", ['ticket_types' => []])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('ticket_types');
+            ->assertApiValidationErrors('ticket_types');
     }
 
     public function test_patch_rejects_case_insensitive_duplicate_ticket_type_names(): void
@@ -281,10 +282,10 @@ class UpdateEventTest extends EventTestCase
             ],
         ]);
         $response->assertUnprocessable()
-            ->assertJsonValidationErrors('ticket_types.1.name');
+            ->assertApiValidationErrors('ticket_types.1.name');
         $this->assertSame(
             ['Ticket type names must be unique within an event.'],
-            $response->json('errors')['ticket_types.1.name']
+            $response->json('errors.0.details.fields')['ticket_types.1.name']
         );
 
         $this->assertDatabaseCount('ticket_types', 1);
@@ -310,11 +311,11 @@ class UpdateEventTest extends EventTestCase
             ],
         ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('ticket_types.0.name');
+            ->assertApiValidationErrors('ticket_types.0.name');
 
         $this->assertSame(
             ['Ticket type names must be unique within an event.'],
-            $response->json('errors')['ticket_types.0.name']
+            $response->json('errors.0.details.fields')['ticket_types.0.name']
         );
         $this->assertDatabaseCount('ticket_types', 1);
         $this->assertDatabaseHas('ticket_types', [

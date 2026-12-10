@@ -34,7 +34,7 @@ class ApproveOrganizerRequestTest extends OrganizerRequestTestCase
         $this->patchJson("/api/v1/organizer-requests/{$request->ulid}/approve")
             ->assertForbidden()
             ->assertJsonPath(
-                'message',
+                'errors.0.message',
                 'You do not have permission to approve organizer requests.'
             );
 
@@ -95,7 +95,8 @@ class ApproveOrganizerRequestTest extends OrganizerRequestTestCase
 
         $this->patchJson("/api/v1/organizer-requests/{$request->ulid}/approve")
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('user');
+            ->assertJsonPath('errors.0.code', 'ORGANIZER_USER_NOT_ELIGIBLE')
+            ->assertApiValidationErrors('user');
 
         $this->assertSame(OrganizerRequestStatus::PENDING, $request->fresh()->status);
         $this->assertSame($role, $owner->fresh()->role);
@@ -146,8 +147,9 @@ class ApproveOrganizerRequestTest extends OrganizerRequestTestCase
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
         $this->patchJson("/api/v1/organizer-requests/{$request->ulid}/approve")
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.request.0', 'This request has already been reviewed.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'ORGANIZER_REQUEST_ALREADY_REVIEWED')
+            ->assertJsonPath('errors.0.details.fields.request.0', 'This organizer request has already been reviewed.');
 
         $this->assertSame($status, $request->fresh()->status);
         $this->assertSame(UserRole::CUSTOMER, $owner->fresh()->role);

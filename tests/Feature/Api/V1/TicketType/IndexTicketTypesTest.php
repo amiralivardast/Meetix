@@ -84,13 +84,13 @@ class IndexTicketTypesTest extends TicketTypeTestCase
 
         $this->getJson("/api/v1/events/{$event->slug}/ticket-types")
             ->assertNotFound()
-            ->assertJsonPath('message', 'Event not found.');
+            ->assertJsonPath('errors.0.message', 'Event not found.');
 
         foreach ([UserRole::CUSTOMER, UserRole::ORGANIZER] as $role) {
             $this->actingAs($this->makeUser($role));
             $this->getJson("/api/v1/events/{$event->slug}/ticket-types")
                 ->assertNotFound()
-                ->assertJsonPath('message', 'Event not found.');
+                ->assertJsonPath('errors.0.message', 'Event not found.');
         }
     }
 
@@ -98,7 +98,7 @@ class IndexTicketTypesTest extends TicketTypeTestCase
     {
         $this->getJson('/api/v1/events/missing-event/ticket-types')
             ->assertNotFound()
-            ->assertJsonPath('message', 'Event not found.');
+            ->assertJsonPath('errors.0.message', 'Event not found.');
     }
 
     public function test_list_paginates_ticket_types_at_fifteen_per_page(): void

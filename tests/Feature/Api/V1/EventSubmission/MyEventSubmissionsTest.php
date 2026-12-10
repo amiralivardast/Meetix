@@ -68,7 +68,7 @@ class MyEventSubmissionsTest extends EventSubmissionTestCase
 
         $this->getJson('/api/v1/my-event-submissions')
             ->assertForbidden()
-            ->assertJsonPath('message', 'Only organizers and administrators can view their event submissions.');
+            ->assertJsonPath('errors.0.message', 'Only organizers and administrators can view their event submissions.');
     }
 
     public function test_submitter_list_paginates_at_fifteen(): void

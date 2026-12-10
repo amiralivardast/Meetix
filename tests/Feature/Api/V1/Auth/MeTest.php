@@ -140,8 +140,8 @@ class MeTest extends TestCase
             ->getJson('/api/v1/me')
             ->assertForbidden()
             ->assertJsonPath(
-                'message',
-                'You do not have permission to access this resource.'
+                'errors.0.code',
+                'ACCOUNT_INACTIVE'
             )
             ->assertJsonMissingPath('data');
     }
@@ -161,8 +161,8 @@ class MeTest extends TestCase
             ->getJson('/api/v1/organizer-requests')
             ->assertForbidden()
             ->assertJsonPath(
-                'message',
-                'You do not have permission to access this resource.'
+                'errors.0.code',
+                'ACCOUNT_INACTIVE'
             );
 
         $this->assertDatabaseCount('personal_access_tokens', 0);

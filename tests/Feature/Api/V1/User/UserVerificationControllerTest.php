@@ -50,8 +50,9 @@ class UserVerificationControllerTest extends TestCase
         );
 
         $this->getJson($url)
-            ->assertForbidden()
-            ->assertJsonPath('message', 'This email verification link is invalid.');
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'EMAIL_VERIFICATION_LINK_INVALID')
+            ->assertJsonPath('errors.0.message', 'This email verification link is invalid.');
 
         $this->assertNull($user->fresh()->email_verified_at);
     }
@@ -102,7 +103,7 @@ class UserVerificationControllerTest extends TestCase
             ]
         );
 
-        $this->getJson($url)->assertForbidden();
+        $this->getJson($url)->assertUnprocessable();
 
         $this->assertNull($user->fresh()->email_verified_at);
     }

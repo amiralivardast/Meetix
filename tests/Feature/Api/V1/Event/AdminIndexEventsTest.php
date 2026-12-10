@@ -34,7 +34,7 @@ class AdminIndexEventsTest extends EventTestCase
             $this->actingAs($this->makeUser($role));
             $this->getJson('/api/v1/admin/events')
                 ->assertForbidden()
-                ->assertJsonPath('message', 'This action is unauthorized.');
+                ->assertJsonPath('errors.0.message', 'This action is unauthorized.');
         }
     }
 

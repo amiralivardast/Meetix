@@ -7,7 +7,8 @@ use App\Actions\V1\TicketType\DeleteTicketType;
 use App\Actions\V1\TicketType\EnsureEventAllowsTicketTypeChanges;
 use App\Actions\V1\TicketType\UpdateTicketType;
 use App\Enums\EventStatus;
-use Illuminate\Validation\ValidationException;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Api\V1\TicketType\TicketTypeTestCase;
 
@@ -90,11 +91,9 @@ class EnsureEventAllowsTicketTypeChangesTest extends TicketTypeTestCase
         try {
             $this->app->make(EnsureEventAllowsTicketTypeChanges::class)->execute($event);
             $this->fail('Ticket type changes were allowed for a final event.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(
-                'Ticket types cannot be changed for cancelled or completed events.',
-                $exception->errors()['event'][0]
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::TICKET_TYPE_CHANGES_NOT_ALLOWED, $exception->errorCode);
+            $this->assertSame(409, $exception->errorCode->httpStatus());
         }
 
         $this->assertSame($status, $event->fresh()->status);
@@ -108,11 +107,9 @@ class EnsureEventAllowsTicketTypeChangesTest extends TicketTypeTestCase
             try {
                 $this->app->make(CreateTicketType::class)->execute($event, $this->validPayload());
                 $this->fail('A ticket type was created for a final event.');
-            } catch (ValidationException $exception) {
-                $this->assertSame(
-                    'Ticket types cannot be changed for cancelled or completed events.',
-                    $exception->errors()['event'][0]
-                );
+            } catch (ApiErrorException $exception) {
+                $this->assertSame(ApiErrorCode::TICKET_TYPE_CHANGES_NOT_ALLOWED, $exception->errorCode);
+                $this->assertSame(409, $exception->errorCode->httpStatus());
             }
         }
 
@@ -127,11 +124,9 @@ class EnsureEventAllowsTicketTypeChangesTest extends TicketTypeTestCase
             try {
                 $this->app->make(UpdateTicketType::class)->execute($ticketType, ['price' => 2500]);
                 $this->fail('A ticket type on a final event was updated.');
-            } catch (ValidationException $exception) {
-                $this->assertSame(
-                    'Ticket types cannot be changed for cancelled or completed events.',
-                    $exception->errors()['event'][0]
-                );
+            } catch (ApiErrorException $exception) {
+                $this->assertSame(ApiErrorCode::TICKET_TYPE_CHANGES_NOT_ALLOWED, $exception->errorCode);
+                $this->assertSame(409, $exception->errorCode->httpStatus());
             }
 
             $this->assertDatabaseHas('ticket_types', ['id' => $ticketType->id, 'price' => 1000]);
@@ -146,11 +141,9 @@ class EnsureEventAllowsTicketTypeChangesTest extends TicketTypeTestCase
             try {
                 $this->app->make(DeleteTicketType::class)->execute($ticketType);
                 $this->fail('A ticket type on a final event was deleted.');
-            } catch (ValidationException $exception) {
-                $this->assertSame(
-                    'Ticket types cannot be changed for cancelled or completed events.',
-                    $exception->errors()['event'][0]
-                );
+            } catch (ApiErrorException $exception) {
+                $this->assertSame(ApiErrorCode::TICKET_TYPE_CHANGES_NOT_ALLOWED, $exception->errorCode);
+                $this->assertSame(409, $exception->errorCode->httpStatus());
             }
 
             $this->assertDatabaseHas('ticket_types', ['id' => $ticketType->id]);

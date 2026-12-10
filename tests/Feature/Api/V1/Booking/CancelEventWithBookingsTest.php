@@ -59,8 +59,8 @@ class CancelEventWithBookingsTest extends BookingTestCase
 
         $this->actingAs($this->makeUser(UserRole::ADMIN))
             ->deleteJson("/api/v1/events/{$event->slug}")
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.event.0', 'Events cannot be cancelled after they have started.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_NOT_CANCELLABLE');
 
         $this->assertSame(EventStatus::PUBLISHED, $event->fresh()->status);
         $this->assertSame(BookingStatus::PENDING, $booking->fresh()->status);
@@ -78,7 +78,8 @@ class CancelEventWithBookingsTest extends BookingTestCase
 
         $this->actingAs($organizer)
             ->deleteJson("/api/v1/events/{$event->slug}")
-            ->assertUnprocessable();
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_NOT_CANCELLABLE');
 
         $this->assertSame(EventStatus::PUBLISHED, $event->fresh()->status);
     }

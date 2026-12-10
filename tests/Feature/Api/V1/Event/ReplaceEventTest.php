@@ -86,7 +86,7 @@ class ReplaceEventTest extends EventTestCase
 
         $this->putJson("/api/v1/events/{$event->slug}", [])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors([
+            ->assertApiValidationErrors([
                 'category_id', 'title', 'description', 'location',
                 'start_at', 'end_at', 'ticket_types',
             ]);
@@ -102,7 +102,7 @@ class ReplaceEventTest extends EventTestCase
         $this->putJson("/api/v1/events/{$event->slug}", $payload)
             ->assertUnprocessable()
             ->assertJsonPath(
-                'errors.start_at.0',
+                'errors.0.details.fields.start_at.0',
                 'The start at must be an ISO 8601 date-time with a timezone offset.'
             );
     }
@@ -118,8 +118,9 @@ class ReplaceEventTest extends EventTestCase
         $this->actingAs($owner);
 
         $this->putJson("/api/v1/events/{$event->slug}", $payload)
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.ticket_types.0', 'One or more ticket types do not belong to this event.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'TICKET_TYPES_UNAVAILABLE')
+            ->assertJsonPath('errors.0.message', 'One or more ticket types are unavailable for this event.');
 
         $this->assertDatabaseCount('event_submissions', 0);
     }
@@ -139,11 +140,11 @@ class ReplaceEventTest extends EventTestCase
 
         $response = $this->putJson("/api/v1/events/{$event->slug}", $payload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('ticket_types.0.name');
+            ->assertApiValidationErrors('ticket_types.0.name');
 
         $this->assertSame(
             ['Ticket type names must be unique within an event.'],
-            $response->json('errors')['ticket_types.0.name']
+            $response->json('errors.0.details.fields')['ticket_types.0.name']
         );
         $this->assertDatabaseCount('ticket_types', 1);
         $this->assertDatabaseHas('ticket_types', [
@@ -169,7 +170,8 @@ class ReplaceEventTest extends EventTestCase
 
         $this->putJson("/api/v1/events/{$event->slug}", $payload)
             ->assertUnprocessable()
-            ->assertJsonPath('errors.ticket_types.0', 'Capacity cannot be lower than reserved quantity.');
+            ->assertJsonPath('errors.0.code', 'TICKET_CAPACITY_BELOW_RESERVED')
+            ->assertJsonPath('errors.0.details.fields.ticket_types.0', 'Capacity cannot be lower than the number of reserved tickets.');
 
         $this->assertDatabaseHas('ticket_types', ['id' => $ticket->id, 'capacity' => 10]);
         $this->assertDatabaseHas('events', ['id' => $event->id, 'title' => $event->title]);
@@ -185,8 +187,9 @@ class ReplaceEventTest extends EventTestCase
             $this->actingAs($admin);
 
             $this->putJson("/api/v1/events/{$event->slug}", $this->validEventPayload())
-                ->assertUnprocessable()
-                ->assertJsonPath('errors.event.0', 'This event cannot be edited in its current status.');
+                ->assertConflict()
+                ->assertJsonPath('errors.0.code', 'EVENT_NOT_EDITABLE')
+                ->assertJsonPath('errors.0.details.fields.event.0', 'This event cannot be edited in its current status.');
 
             $this->assertSame($originalTitle, $event->fresh()->title);
         }

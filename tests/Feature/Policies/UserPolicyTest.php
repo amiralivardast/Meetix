@@ -36,8 +36,8 @@ class UserPolicyTest extends PolicyTestCase
 
         $this->assertTrue($admin->can('adminUpdate', $customer));
         $this->assertTrue($admin->can('adminUpdate', $organizer));
-        $this->assertFalse($admin->can('adminUpdate', $otherAdmin));
-        $this->assertFalse($admin->can('adminUpdate', $admin));
+        $this->assertTrue($admin->can('adminUpdate', $otherAdmin));
+        $this->assertTrue($admin->can('adminUpdate', $admin));
         $this->assertFalse($customer->can('adminUpdate', $organizer));
 
         $this->assertTrue($customer->can('view', $customer));

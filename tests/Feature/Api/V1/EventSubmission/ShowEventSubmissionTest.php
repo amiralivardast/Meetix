@@ -78,7 +78,8 @@ class ShowEventSubmissionTest extends EventSubmissionTestCase
 
         $this->getJson("/api/v1/event-submissions/{$submission->ulid}")
             ->assertNotFound()
-            ->assertJsonPath('message', 'Event submission not found.');
+            ->assertJsonPath('errors.0.code', 'NOT_FOUND')
+            ->assertJsonPath('errors.0.message', 'The requested resource was not found.');
     }
 
     public function test_organizer_cannot_view_another_users_submission_or_learn_if_it_exists(): void
@@ -91,12 +92,14 @@ class ShowEventSubmissionTest extends EventSubmissionTestCase
 
         $existing = $this->getJson("/api/v1/event-submissions/{$submission->ulid}")
             ->assertNotFound()
-            ->assertJsonPath('message', 'Event submission not found.');
+            ->assertJsonPath('errors.0.code', 'NOT_FOUND')
+            ->assertJsonPath('errors.0.message', 'The requested resource was not found.');
         $missing = $this->getJson('/api/v1/event-submissions/01arz3ndektsv4rrffq69g5fav')
             ->assertNotFound()
-            ->assertJsonPath('message', 'Event submission not found.');
+            ->assertJsonPath('errors.0.code', 'NOT_FOUND')
+            ->assertJsonPath('errors.0.message', 'The requested resource was not found.');
 
-        $this->assertSame($existing->json('message'), $missing->json('message'));
+        $this->assertSame($existing->json('errors.0'), $missing->json('errors.0'));
     }
 
     public function test_guest_gets_unauthorized_and_admin_gets_not_found_for_missing_submission(): void

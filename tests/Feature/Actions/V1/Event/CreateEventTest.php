@@ -4,7 +4,8 @@ namespace Tests\Feature\Actions\V1\Event;
 
 use App\Actions\V1\Event\CreateEvent;
 use App\Enums\UserRole;
-use Illuminate\Validation\ValidationException;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Tests\Feature\Api\V1\Event\EventTestCase;
 
 class CreateEventTest extends EventTestCase
@@ -21,11 +22,9 @@ class CreateEventTest extends EventTestCase
             );
 
             $this->fail('An event was created with an inactive category.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(
-                'The selected category is not active.',
-                $exception->errors()['category_id'][0]
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::EVENT_CATEGORY_INACTIVE, $exception->errorCode);
+            $this->assertSame(422, $exception->errorCode->httpStatus());
         }
 
         $this->assertDatabaseCount('events', 0);

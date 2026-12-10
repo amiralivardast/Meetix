@@ -35,7 +35,7 @@ class RejectOrganizerRequestTest extends OrganizerRequestTestCase
         ])
             ->assertForbidden()
             ->assertJsonPath(
-                'message',
+                'errors.0.message',
                 'You do not have permission to reject organizer requests.'
             );
 
@@ -49,7 +49,7 @@ class RejectOrganizerRequestTest extends OrganizerRequestTestCase
         $this->patchJson('/api/v1/organizer-requests/01arz3ndektsv4rrffq69g5fav/reject', [])
             ->assertForbidden()
             ->assertJsonPath(
-                'message',
+                'errors.0.message',
                 'You do not have permission to reject organizer requests.'
             );
     }
@@ -107,7 +107,7 @@ class RejectOrganizerRequestTest extends OrganizerRequestTestCase
             'rejection_reason' => $reason,
         ])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.rejection_reason.0', $expectedMessage);
+            ->assertJsonPath('errors.0.details.fields.rejection_reason.0', $expectedMessage);
 
         $this->assertSame(OrganizerRequestStatus::PENDING, $request->fresh()->status);
         $this->assertNull($request->fresh()->reviewed_by);
@@ -143,8 +143,9 @@ class RejectOrganizerRequestTest extends OrganizerRequestTestCase
         $this->patchJson("/api/v1/organizer-requests/{$request->ulid}/reject", [
             'rejection_reason' => 'The request does not meet requirements.',
         ])
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.request.0', 'This request has already been reviewed.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'ORGANIZER_REQUEST_ALREADY_REVIEWED')
+            ->assertJsonPath('errors.0.details.fields.request.0', 'This organizer request has already been reviewed.');
 
         $this->assertSame($status, $request->fresh()->status);
     }

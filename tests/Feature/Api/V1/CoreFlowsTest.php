@@ -125,7 +125,7 @@ class CoreFlowsTest extends TestCase
 
         $this->postJson('/api/v1/events', [])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors([
+            ->assertApiValidationErrors([
                 'category_id', 'title', 'description', 'location',
                 'start_at', 'end_at', 'ticket_types',
             ]);

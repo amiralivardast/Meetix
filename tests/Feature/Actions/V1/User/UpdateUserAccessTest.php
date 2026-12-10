@@ -10,8 +10,9 @@ use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\OrganizerRequest;
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -148,11 +149,9 @@ class UpdateUserAccessTest extends TestCase
                 'status' => UserStatus::SUSPENDED->value,
             ]);
             $this->fail('Expected admin account update to be rejected.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(
-                'Administrator accounts cannot be changed through user management.',
-                $exception->errors()['user'][0]
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::ADMIN_ACCOUNT_PROTECTED, $exception->errorCode);
+            $this->assertSame(409, $exception->errorCode->httpStatus());
         }
 
         $this->assertSame(UserRole::ADMIN, $admin->fresh()->role);
@@ -172,11 +171,9 @@ class UpdateUserAccessTest extends TestCase
                 'role' => UserRole::ADMIN->value,
             ]);
             $this->fail('Expected suspended account promotion to be rejected.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(
-                'An administrator account must remain active.',
-                $exception->errors()['status'][0]
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::ADMIN_MUST_REMAIN_ACTIVE, $exception->errorCode);
+            $this->assertSame(422, $exception->errorCode->httpStatus());
         }
 
         $this->assertSame(UserRole::CUSTOMER, $user->fresh()->role);

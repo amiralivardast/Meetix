@@ -92,6 +92,6 @@ class IndexCategoriesTest extends CategoryTestCase
     {
         $this->getJson('/api/v1/categories?'.http_build_query($filters))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('search');
+            ->assertApiValidationErrors('search');
     }
 }

@@ -3,7 +3,8 @@
 namespace Tests\Feature\Actions\V1\Event;
 
 use App\Actions\V1\Event\SyncEventTicketTypes;
-use Illuminate\Validation\ValidationException;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Tests\Feature\Api\V1\Event\EventTestCase;
 
 class SyncEventTicketTypesTest extends EventTestCase
@@ -55,11 +56,12 @@ class SyncEventTicketTypesTest extends EventTestCase
         try {
             $action->execute($event, $submitted);
             $this->fail('A foreign event ticket type was accepted.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(
-                'A ticket type does not belong to this event.',
-                $exception->errors()['ticket_types'][0]
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::TICKET_TYPES_UNAVAILABLE, $exception->errorCode);
+            $this->assertSame(409, $exception->errorCode->httpStatus());
+            $this->assertSame(['fields' => [
+                'ticket_types' => ['One or more ticket types are unavailable for this event.'],
+            ]], $exception->details);
         }
 
         $this->assertSame(1000, $foreignType->fresh()->price);
@@ -82,11 +84,12 @@ class SyncEventTicketTypesTest extends EventTestCase
                 ]),
             ]);
             $this->fail('Capacity below the reserved quantity was accepted.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(
-                'Capacity cannot be lower than reserved quantity.',
-                $exception->errors()['ticket_types'][0]
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::TICKET_CAPACITY_BELOW_RESERVED, $exception->errorCode);
+            $this->assertSame(422, $exception->errorCode->httpStatus());
+            $this->assertSame(['fields' => [
+                'ticket_types' => ['Capacity cannot be lower than the number of reserved tickets.'],
+            ]], $exception->details);
         }
 
         $this->assertSame(10, $ticketType->fresh()->capacity);

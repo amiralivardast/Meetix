@@ -99,7 +99,7 @@ class EmailChangeControllerTest extends TestCase
         $this->assertSame('new-address@example.test', $changeNoticeJob->notification->newEmail);
     }
 
-    public function test_returns_422_when_request_uses_an_email_owned_by_another_account(): void
+    public function test_returns_email_already_in_use_when_request_uses_an_email_owned_by_another_account(): void
     {
         Queue::fake();
         $user = User::factory()->create();
@@ -112,14 +112,15 @@ class EmailChangeControllerTest extends TestCase
             ->postJson('/api/v1/me/email-change', [
                 'email' => $existingUser->email,
             ])
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.email.0', 'The email has already been taken.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EMAIL_ALREADY_IN_USE')
+            ->assertJsonPath('errors.0.details.fields.email.0', 'This email address is already in use.');
 
         $this->assertNull($user->fresh()->pending_email);
         Queue::assertNothingPushed();
     }
 
-    public function test_returns_422_when_request_uses_an_email_reserved_by_another_pending_change(): void
+    public function test_returns_email_already_in_use_when_request_uses_an_email_reserved_by_another_pending_change(): void
     {
         Queue::fake();
         $user = User::factory()->create();
@@ -131,8 +132,9 @@ class EmailChangeControllerTest extends TestCase
             ->postJson('/api/v1/me/email-change', [
                 'email' => 'reserved-address@example.test',
             ])
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.email.0', 'The email has already been taken.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EMAIL_ALREADY_IN_USE')
+            ->assertJsonPath('errors.0.details.fields.email.0', 'This email address is already in use.');
 
         $this->assertNull($user->fresh()->pending_email);
         Queue::assertNothingPushed();
@@ -149,13 +151,13 @@ class EmailChangeControllerTest extends TestCase
                 'email' => 'new-address@ACCOUNTS.INVALID',
             ])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.email.0', 'The email domain .invalid is reserved.');
+            ->assertJsonPath('errors.0.details.fields.email.0', 'The email domain .invalid is reserved.');
 
         $this->assertNull($user->fresh()->pending_email);
         Queue::assertNothingPushed();
     }
 
-    public function test_returns_422_when_request_uses_current_malformed_or_missing_email(): void
+    public function test_same_current_email_returns_conflict_while_malformed_and_missing_emails_return_validation_errors(): void
     {
         Queue::fake();
         $user = User::factory()->create([
@@ -167,20 +169,21 @@ class EmailChangeControllerTest extends TestCase
             ->postJson('/api/v1/me/email-change', [
                 'email' => 'current-address@example.test',
             ])
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.email.0', 'The selected email is invalid.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EMAIL_UNCHANGED')
+            ->assertJsonPath('errors.0.details.fields.email.0', 'The new email must be different from your current email.');
 
         $this->withToken($token)
             ->postJson('/api/v1/me/email-change', [
                 'email' => 'not-an-email',
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('email');
+            ->assertApiValidationErrors('email');
 
         $this->withToken($token)
             ->postJson('/api/v1/me/email-change', [])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.email.0', 'The email field is required.');
+            ->assertJsonPath('errors.0.details.fields.email.0', 'The email field is required.');
 
         $this->assertNull($user->fresh()->pending_email);
         Queue::assertNothingPushed();
@@ -201,7 +204,7 @@ class EmailChangeControllerTest extends TestCase
                 'pending_email' => 'attacker@example.test',
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors([
+            ->assertApiValidationErrors([
                 'role',
                 'status',
                 'email_verified_at',
@@ -244,7 +247,7 @@ class EmailChangeControllerTest extends TestCase
         $this->assertSame('third-address@example.test', $user->fresh()->pending_email);
         Queue::assertPushedTimes(SendQueuedNotifications::class, 3);
 
-        $this->getJson($firstVerificationUrl)->assertForbidden();
+        $this->getJson($firstVerificationUrl)->assertUnprocessable();
     }
 
     public function test_returns_403_when_confirmation_hash_does_not_match_pending_email(): void
@@ -261,8 +264,9 @@ class EmailChangeControllerTest extends TestCase
         );
 
         $this->getJson($url)
-            ->assertForbidden()
-            ->assertJsonPath('message', 'This email change link is invalid or has expired.');
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'EMAIL_CHANGE_LINK_INVALID')
+            ->assertJsonPath('errors.0.message', 'This email change link is invalid or has expired.');
 
         $this->assertSame('old-address@example.test', $user->fresh()->email);
         $this->assertSame('new-address@example.test', $user->fresh()->pending_email);
@@ -282,7 +286,7 @@ class EmailChangeControllerTest extends TestCase
             ]
         );
 
-        $this->getJson($url)->assertForbidden();
+        $this->getJson($url)->assertUnprocessable();
 
         $this->assertSame('old-address@example.test', $user->fresh()->email);
         $this->assertSame('new-address@example.test', $user->fresh()->pending_email);
@@ -301,7 +305,7 @@ class EmailChangeControllerTest extends TestCase
             ]
         );
 
-        $this->getJson($url.'&tampered=1')->assertForbidden();
+        $this->getJson($url.'&tampered=1')->assertUnprocessable();
 
         $this->assertSame('old-address@example.test', $user->fresh()->email);
         $this->assertSame('new-address@example.test', $user->fresh()->pending_email);
@@ -324,8 +328,9 @@ class EmailChangeControllerTest extends TestCase
         User::factory()->create(['email' => 'new-address@example.test']);
 
         $this->getJson($verificationJob->notification->verificationUrl)
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.email.0', 'This email address is no longer available.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EMAIL_NO_LONGER_AVAILABLE')
+            ->assertJsonPath('errors.0.details.fields.email.0', 'This email address is no longer available.');
 
         $this->assertNotSame('new-address@example.test', $user->fresh()->email);
         $this->assertSame('new-address@example.test', $user->fresh()->pending_email);
@@ -350,8 +355,9 @@ class EmailChangeControllerTest extends TestCase
 
         $this->getJson($verificationUrl)->assertOk();
         $this->getJson($verificationUrl)
-            ->assertForbidden()
-            ->assertJsonPath('message', 'This email change link is invalid or has expired.');
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'EMAIL_CHANGE_LINK_INVALID')
+            ->assertJsonPath('errors.0.message', 'This email change link is invalid or has expired.');
 
         $this->assertSame('new-address@example.test', $user->fresh()->email);
         $this->assertNull($user->fresh()->pending_email);

@@ -151,7 +151,8 @@ class EventImagesTest extends EventTestCase
                 ],
             ])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.images.0', 'An event can have at most 5 images.');
+            ->assertJsonPath('errors.0.code', 'EVENT_IMAGE_LIMIT_EXCEEDED')
+            ->assertJsonPath('errors.0.details.fields.images.0', 'The event image limit has been reached.');
 
         $this->assertDatabaseCount('event_images', 4);
         $this->assertDatabaseCount('event_submissions', 0);
@@ -171,7 +172,7 @@ class EventImagesTest extends EventTestCase
             'images' => [UploadedFile::fake()->image('large.png')->size(2049)],
         ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('images.0');
+            ->assertApiValidationErrors('images.0');
 
         $this->assertDatabaseCount('event_images', 0);
         $this->assertDatabaseCount('event_submissions', 0);
@@ -330,5 +331,56 @@ class EventImagesTest extends EventTestCase
         $this->assertSame(0, $addedImage->fresh()->position);
         Storage::disk('public')->assertMissing($existing->path);
         $this->assertDatabaseCount('event_submissions', 0);
+    }
+
+    public function test_organizer_cannot_reorder_a_gallery_with_missing_or_duplicate_images(): void
+    {
+        $organizer = $this->makeUser(UserRole::ORGANIZER);
+        $event = $this->makeEvent(owner: $organizer);
+        $first = $this->makeEventImage($event, 0);
+        $second = $this->makeEventImage($event, 1);
+        $this->actingAs($organizer);
+
+        foreach ([[$first->ulid], [$first->ulid, $first->ulid]] as $imageUlids) {
+            $this->putJson("/api/v1/events/{$event->slug}/images/order", [
+                'image_ulids' => $imageUlids,
+            ])
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.0.code', 'EVENT_IMAGE_ORDER_INVALID');
+        }
+
+        $this->assertSame(0, $first->fresh()->position);
+        $this->assertSame(1, $second->fresh()->position);
+        $this->assertDatabaseCount('event_submissions', 0);
+    }
+
+    public function test_admin_cannot_change_images_while_a_submission_is_pending(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        $organizer = $this->makeUser(UserRole::ORGANIZER);
+        $event = $this->makeEvent(owner: $organizer);
+        $this->makeSubmission($event, $organizer);
+        $this->actingAs($this->makeUser(UserRole::ADMIN));
+
+        $this->postJson("/api/v1/events/{$event->slug}/images", [
+            'images' => [UploadedFile::fake()->image('blocked.png')],
+        ])
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'PENDING_SUBMISSION_MUST_BE_RESOLVED');
+
+        $this->assertDatabaseCount('event_images', 0);
+        $this->assertDatabaseCount('event_submissions', 1);
+    }
+
+    public function test_missing_event_image_returns_the_domain_not_found_code(): void
+    {
+        $organizer = $this->makeUser(UserRole::ORGANIZER);
+        $event = $this->makeEvent(owner: $organizer);
+        $this->actingAs($organizer);
+
+        $this->deleteJson("/api/v1/events/{$event->slug}/images/01arz3ndektsv4rrffq69g5fav")
+            ->assertNotFound()
+            ->assertJsonPath('errors.0.code', 'NOT_FOUND');
     }
 }

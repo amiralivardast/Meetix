@@ -30,8 +30,9 @@ class DeleteTicketTypeTest extends TicketTypeTestCase
 
             $this->deleteJson("/api/v1/ticket-types/{$ticketType->ulid}")
                 ->assertForbidden()
+                ->assertJsonPath('errors.0.code', 'FORBIDDEN')
                 ->assertJsonPath(
-                    'message',
+                    'errors.0.message',
                     'Ticket types cannot be changed for cancelled or completed events.'
                 );
 
@@ -65,7 +66,7 @@ class DeleteTicketTypeTest extends TicketTypeTestCase
 
         $this->deleteJson("/api/v1/ticket-types/{$ticketType->ulid}")
             ->assertForbidden()
-            ->assertJsonPath('message', 'This action is unauthorized.');
+            ->assertJsonPath('errors.0.message', 'This action is unauthorized.');
 
         $this->assertDatabaseHas('ticket_types', ['id' => $ticketType->id]);
     }
@@ -77,8 +78,9 @@ class DeleteTicketTypeTest extends TicketTypeTestCase
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
         $this->deleteJson("/api/v1/ticket-types/{$ticketType->ulid}")
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.ticket_type.0', 'Cannot delete a ticket type that has bookings.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'TICKET_TYPE_HAS_BOOKINGS')
+            ->assertJsonPath('errors.0.details.fields.ticket_type.0', 'Cannot delete a ticket type that has bookings.');
 
         $this->assertDatabaseHas('ticket_types', ['id' => $ticketType->id]);
         $this->assertDatabaseHas('booking_items', ['id' => $bookingItem->id, 'ticket_type_id' => $ticketType->id]);

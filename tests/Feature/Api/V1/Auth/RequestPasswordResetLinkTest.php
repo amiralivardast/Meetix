@@ -163,7 +163,7 @@ class RequestPasswordResetLinkTest extends TestCase
 
         $this->postJson('/api/v1/forgot-password', $overrides)
             ->assertUnprocessable()
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
 
         Queue::assertNothingPushed();
         $this->assertDatabaseCount('password_reset_tokens', 0);

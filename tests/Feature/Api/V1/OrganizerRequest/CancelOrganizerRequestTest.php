@@ -54,7 +54,8 @@ class CancelOrganizerRequestTest extends OrganizerRequestTestCase
 
         $this->deleteJson("/api/v1/organizer-requests/{$request->ulid}")
             ->assertForbidden()
-            ->assertJsonPath('message', 'Only customers can cancel organizer requests.');
+            ->assertJsonPath('errors.0.code', 'FORBIDDEN')
+            ->assertJsonPath('errors.0.message', 'Only customers can cancel organizer requests.');
 
         $this->assertSame(OrganizerRequestStatus::PENDING, $request->fresh()->status);
     }
@@ -67,10 +68,10 @@ class CancelOrganizerRequestTest extends OrganizerRequestTestCase
         $message = 'You do not have permission to cancel this organizer request.';
         $this->deleteJson("/api/v1/organizer-requests/{$request->ulid}")
             ->assertForbidden()
-            ->assertJsonPath('message', $message);
+            ->assertJsonPath('errors.0.message', $message);
         $this->deleteJson('/api/v1/organizer-requests/01arz3ndektsv4rrffq69g5fav')
             ->assertForbidden()
-            ->assertJsonPath('message', $message);
+            ->assertJsonPath('errors.0.message', $message);
 
         $this->assertSame(OrganizerRequestStatus::PENDING, $request->fresh()->status);
     }
@@ -93,10 +94,11 @@ class CancelOrganizerRequestTest extends OrganizerRequestTestCase
         $this->actingAs($customer);
 
         $this->deleteJson("/api/v1/organizer-requests/{$request->ulid}")
-            ->assertUnprocessable()
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'ORGANIZER_REQUEST_NOT_CANCELLABLE')
             ->assertJsonPath(
-                'errors.organizer_request.0',
-                'Only pending organizer requests can be cancelled.'
+                'errors.0.details.fields.organizer_request.0',
+                'This organizer request cannot be cancelled.'
             );
 
         $this->assertSame($status, $request->fresh()->status);

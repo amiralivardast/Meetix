@@ -5,7 +5,8 @@ namespace Tests\Feature\Http\Middleware;
 use App\Enums\UserStatus;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Models\User;
-use Illuminate\Auth\Access\AuthorizationException;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -60,11 +61,8 @@ class EnsureUserIsActiveTest extends TestCase
         try {
             app(EnsureUserIsActive::class)->handle($request, fn () => new Response('continued'));
             $this->fail('A suspended user was allowed through the middleware.');
-        } catch (AuthorizationException $exception) {
-            $this->assertSame(
-                'You do not have permission to access this resource.',
-                $exception->getMessage()
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::ACCOUNT_INACTIVE, $exception->errorCode);
         }
 
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => $token->id]);
@@ -81,11 +79,8 @@ class EnsureUserIsActiveTest extends TestCase
         try {
             app(EnsureUserIsActive::class)->handle($request, fn () => new Response('continued'));
             $this->fail('A suspended session user was allowed through the middleware.');
-        } catch (AuthorizationException $exception) {
-            $this->assertSame(
-                'You do not have permission to access this resource.',
-                $exception->getMessage()
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::ACCOUNT_INACTIVE, $exception->errorCode);
         }
 
         $this->assertDatabaseHas('personal_access_tokens', [

@@ -43,7 +43,7 @@ class MyEventsTest extends EventTestCase
         $this->actingAs($this->makeUser(UserRole::CUSTOMER));
         $this->getJson('/api/v1/my-events')
             ->assertForbidden()
-            ->assertJsonPath('message', 'This action is unauthorized.');
+            ->assertJsonPath('errors.0.message', 'This action is unauthorized.');
     }
 
     public function test_organizer_can_filter_own_events_without_accessing_another_organizers_records(): void

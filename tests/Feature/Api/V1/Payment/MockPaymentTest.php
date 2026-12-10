@@ -10,8 +10,9 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\Payment;
 use App\Models\User;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Tests\Feature\Api\V1\Booking\BookingTestCase;
 
 class MockPaymentTest extends BookingTestCase
@@ -28,9 +29,12 @@ class MockPaymentTest extends BookingTestCase
         $customer->forceFill(['email_verified_at' => null])->save();
 
         $this->assertDatabaseCount('tickets', 0);
-        $this->expectException(ConflictHttpException::class);
-
-        app(IssueTicketsForConfirmedBooking::class)->execute($booking);
+        try {
+            app(IssueTicketsForConfirmedBooking::class)->execute($booking);
+            $this->fail('Ticket issuance should fail when contact verification is missing.');
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::CONTACT_NOT_VERIFIED, $exception->errorCode);
+        }
     }
 
     public function test_customer_without_verified_contact_cannot_create_payment(): void
@@ -46,8 +50,8 @@ class MockPaymentTest extends BookingTestCase
 
         $this->actingAs($customer)
             ->postJson("/api/v1/bookings/{$booking->booking_number}/payments")
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('contact');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'CONTACT_NOT_VERIFIED');
 
         $this->assertDatabaseCount('payments', 0);
         $this->assertSame(BookingStatus::PENDING, $booking->fresh()->status);
@@ -70,8 +74,8 @@ class MockPaymentTest extends BookingTestCase
             "/api/v1/bookings/{$booking->booking_number}/payments/{$payment->transaction_id}/simulate",
             ['succeeds' => true]
         )
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('contact');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'CONTACT_NOT_VERIFIED');
 
         $this->assertSame(PaymentStatus::PENDING, $payment->fresh()->status);
         $this->assertSame(BookingStatus::PENDING, $booking->fresh()->status);
@@ -262,10 +266,10 @@ class MockPaymentTest extends BookingTestCase
 
         $this->actingAs($customer)->patchJson($uri)
             ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('succeeds');
+            ->assertApiValidationErrors('succeeds');
         $this->patchJson($uri, ['succeeds' => 'not-a-boolean'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('succeeds');
+            ->assertApiValidationErrors('succeeds');
 
         $this->assertSame(PaymentStatus::PENDING, $payment->fresh()->status);
         $this->assertSame(BookingStatus::PENDING, $booking->fresh()->status);

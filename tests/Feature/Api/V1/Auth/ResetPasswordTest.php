@@ -74,7 +74,7 @@ class ResetPasswordTest extends TestCase
         ])
             ->assertUnprocessable()
             ->assertJsonPath(
-                'errors.token.0',
+                'errors.0.details.fields.token.0',
                 'This password reset link is invalid or has expired.'
             );
 
@@ -93,7 +93,7 @@ class ResetPasswordTest extends TestCase
         $this->postJson('/api/v1/reset-password', $this->validPayload($user->email, $firstToken))
             ->assertUnprocessable()
             ->assertJsonPath(
-                'errors.token.0',
+                'errors.0.details.fields.token.0',
                 'This password reset link is invalid or has expired.'
             );
 
@@ -117,7 +117,7 @@ class ResetPasswordTest extends TestCase
         $this->postJson('/api/v1/reset-password', $this->validPayload($user->email, $resetToken))
             ->assertUnprocessable()
             ->assertJsonPath(
-                'errors.token.0',
+                'errors.0.details.fields.token.0',
                 'This password reset link is invalid or has expired.'
             );
 
@@ -141,7 +141,7 @@ class ResetPasswordTest extends TestCase
         $this->postJson('/api/v1/reset-password', $this->validPayload($user->email, $resetToken))
             ->assertUnprocessable()
             ->assertJsonPath(
-                'errors.token.0',
+                'errors.0.details.fields.token.0',
                 'This password reset link is invalid or has expired.'
             );
 
@@ -164,8 +164,9 @@ class ResetPasswordTest extends TestCase
         ]);
         $invalidTokenResponse
             ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'PASSWORD_RESET_LINK_INVALID')
             ->assertJsonPath(
-                'errors.token.0',
+                'errors.0.details.fields.token.0',
                 'This password reset link is invalid or has expired.'
             );
 
@@ -251,7 +252,7 @@ class ResetPasswordTest extends TestCase
 
         $this->postJson('/api/v1/reset-password', $payload)
             ->assertUnprocessable()
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
 
         $this->assertTrue(Hash::check('current-password', $user->fresh()->getAuthPassword()));
         $this->assertDatabaseHas('password_reset_tokens', ['email' => $user->email]);

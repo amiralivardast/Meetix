@@ -96,13 +96,13 @@ class ShowOrganizerRequestTest extends OrganizerRequestTestCase
         $this->getJson("/api/v1/organizer-requests/{$existingRequest->ulid}")
             ->assertForbidden()
             ->assertJsonPath(
-                'message',
+                'errors.0.message',
                 'You do not have permission to access this organizer request.'
             );
         $this->getJson('/api/v1/organizer-requests/01arz3ndektsv4rrffq69g5fav')
             ->assertForbidden()
             ->assertJsonPath(
-                'message',
+                'errors.0.message',
                 'You do not have permission to access this organizer request.'
             );
     }

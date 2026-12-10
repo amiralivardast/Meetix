@@ -95,7 +95,7 @@ class UpdateCategoryTest extends CategoryTestCase
             $this->actingAs($this->makeUser($role));
             $this->patchJson("/api/v1/categories/{$category->slug}", $payload)
                 ->assertForbidden()
-                ->assertJsonPath('message', 'Only administrators can update categories.');
+                ->assertJsonPath('errors.0.message', 'Only administrators can update categories.');
         }
 
         $this->assertSame($category->name, $category->fresh()->name);
@@ -108,7 +108,7 @@ class UpdateCategoryTest extends CategoryTestCase
 
         $this->patchJson("/api/v1/categories/{$category->slug}", [])
             ->assertForbidden()
-            ->assertJsonPath('message', 'Only administrators can update categories.');
+            ->assertJsonPath('errors.0.message', 'Only administrators can update categories.');
     }
 
     public static function invalidNames(): array
@@ -131,7 +131,7 @@ class UpdateCategoryTest extends CategoryTestCase
 
         $this->patchJson("/api/v1/categories/{$category->slug}", ['name' => $name])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.name.0', $message);
+            ->assertJsonPath('errors.0.details.fields.name.0', $message);
 
         $this->assertSame($category->name, $category->fresh()->name);
     }
@@ -154,7 +154,7 @@ class UpdateCategoryTest extends CategoryTestCase
 
         $this->patchJson("/api/v1/categories/{$category->slug}", ['name' => 'Technology'])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.name.0', 'The name has already been taken.');
+            ->assertJsonPath('errors.0.details.fields.name.0', 'The name has already been taken.');
 
         $this->assertSame('Music', $category->fresh()->name);
     }
@@ -186,7 +186,7 @@ class UpdateCategoryTest extends CategoryTestCase
 
         $this->patchJson("/api/v1/categories/{$category->slug}", $payload)
             ->assertUnprocessable()
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
 
         $this->assertSame($category->name, $category->fresh()->name);
     }
@@ -198,11 +198,9 @@ class UpdateCategoryTest extends CategoryTestCase
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
         $this->patchJson("/api/v1/categories/{$category->slug}", ['is_active' => false])
-            ->assertUnprocessable()
-            ->assertJsonPath(
-                'errors.is_active.0',
-                'This category cannot be deactivated because it has associated events.'
-            );
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'CATEGORY_IN_USE')
+            ->assertJsonPath('errors.0.details.fields.is_active.0', 'Categories with associated events cannot be deleted.');
 
         $this->assertTrue($category->fresh()->is_active);
     }
@@ -224,11 +222,8 @@ class UpdateCategoryTest extends CategoryTestCase
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
         $this->patchJson("/api/v1/categories/{$category->slug}", ['is_active' => $value])
-            ->assertUnprocessable()
-            ->assertJsonPath(
-                'errors.is_active.0',
-                'This category cannot be deactivated because it has associated events.'
-            );
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'CATEGORY_IN_USE');
 
         $this->assertTrue($category->fresh()->is_active);
     }

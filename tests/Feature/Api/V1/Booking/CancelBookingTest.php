@@ -70,8 +70,8 @@ class CancelBookingTest extends BookingTestCase
         $this->actingAs($customer)
             ->patchJson("/api/v1/bookings/{$booking->booking_number}/cancel")
             ->assertConflict()
-            ->assertJsonPath('message', 'This booking has expired and cannot be cancelled.')
-            ->assertJsonPath('data.attributes.status', BookingStatus::EXPIRED->value);
+            ->assertJsonPath('errors.0.code', 'BOOKING_NOT_CANCELLABLE')
+            ->assertJsonPath('errors.0.details.data.attributes.status', BookingStatus::EXPIRED->value);
 
         $this->assertSame(BookingStatus::EXPIRED, $booking->fresh()->status);
         $this->assertSame(0, $ticketType->fresh()->reserved_quantity);
@@ -99,8 +99,8 @@ class CancelBookingTest extends BookingTestCase
         $this->actingAs($firstCustomer)
             ->patchJson("/api/v1/bookings/{$firstBooking->booking_number}/cancel")
             ->assertConflict()
-            ->assertJsonPath('message', 'This booking is no longer active.')
-            ->assertJsonPath('data.attributes.status', BookingStatus::CANCELLED->value);
+            ->assertJsonPath('errors.0.code', 'BOOKING_NOT_CANCELLABLE')
+            ->assertJsonPath('errors.0.details.data.attributes.status', BookingStatus::CANCELLED->value);
 
         $this->assertSame(BookingStatus::CANCELLED, $firstBooking->fresh()->status);
         $this->assertSame(BookingStatus::CANCELLED, $secondBooking->fresh()->status);

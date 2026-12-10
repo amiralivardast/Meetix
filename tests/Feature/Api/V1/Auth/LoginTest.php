@@ -52,7 +52,8 @@ class LoginTest extends TestCase
     ): void {
         $this->postJson('/api/v1/login', array_replace($this->validPayload(), $overrides))
             ->assertUnprocessable()
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertJsonPath('errors.0.code', 'VALIDATION_FAILED')
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
 
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
@@ -66,8 +67,10 @@ class LoginTest extends TestCase
             ['email' => 'customer@example.test', 'password' => 'wrong-password'],
         ] as $credentials) {
             $this->postJson('/api/v1/login', $credentials)
-                ->assertUnprocessable()
-                ->assertJsonPath('errors.email.0', 'The provided credentials are incorrect.');
+                ->assertUnauthorized()
+                ->assertJsonPath('errors.0.code', 'INVALID_CREDENTIALS')
+                ->assertJsonPath('errors.0.message', 'The provided credentials are incorrect.')
+                ->assertJsonPath('errors.0.details.fields.email.0', 'The provided credentials are incorrect.');
         }
 
         $this->assertDatabaseCount('personal_access_tokens', 0);
@@ -85,8 +88,10 @@ class LoginTest extends TestCase
             'email' => 'suspended@example.test',
             'password' => 'password-123',
         ])
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.email.0', 'Your account is not active.');
+            ->assertForbidden()
+            ->assertJsonPath('errors.0.code', 'ACCOUNT_INACTIVE')
+            ->assertJsonPath('errors.0.message', 'Your account is not active.')
+            ->assertJsonPath('errors.0.details.fields.email.0', 'Your account is not active.');
 
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }

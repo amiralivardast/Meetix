@@ -61,7 +61,7 @@ class RegisterTest extends TestCase
     ): void {
         $this->postJson('/api/v1/register', array_replace($this->validPayload(), $overrides))
             ->assertUnprocessable()
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
 
         $this->assertDatabaseCount('users', 0);
         $this->assertDatabaseCount('personal_access_tokens', 0);
@@ -73,7 +73,7 @@ class RegisterTest extends TestCase
 
         $this->postJson('/api/v1/register', $this->validPayload())
             ->assertUnprocessable()
-            ->assertJsonPath('errors.email.0', 'The email has already been taken.');
+            ->assertJsonPath('errors.0.details.fields.email.0', 'The email has already been taken.');
 
         $this->assertDatabaseCount('users', 1);
         $this->assertDatabaseCount('personal_access_tokens', 0);
@@ -86,7 +86,7 @@ class RegisterTest extends TestCase
 
         $this->postJson('/api/v1/register', $this->validPayload())
             ->assertUnprocessable()
-            ->assertJsonPath('errors.email.0', 'The email has already been taken.');
+            ->assertJsonPath('errors.0.details.fields.email.0', 'The email has already been taken.');
 
         $this->assertDatabaseCount('users', 1);
         $this->assertDatabaseCount('personal_access_tokens', 0);

@@ -72,7 +72,7 @@ class StoreCategoryTest extends CategoryTestCase
 
         $this->postJson('/api/v1/categories', $this->validPayload())
             ->assertForbidden()
-            ->assertJsonPath('message', 'Only administrators can create categories.');
+            ->assertJsonPath('errors.0.message', 'Only administrators can create categories.');
 
         $this->assertDatabaseCount('categories', 0);
     }
@@ -83,7 +83,7 @@ class StoreCategoryTest extends CategoryTestCase
 
         $this->postJson('/api/v1/categories', [])
             ->assertForbidden()
-            ->assertJsonPath('message', 'Only administrators can create categories.');
+            ->assertJsonPath('errors.0.message', 'Only administrators can create categories.');
 
         $this->assertDatabaseCount('categories', 0);
     }
@@ -109,7 +109,7 @@ class StoreCategoryTest extends CategoryTestCase
             'name' => $name,
         ]))
             ->assertUnprocessable()
-            ->assertJsonPath('errors.name.0', $message);
+            ->assertJsonPath('errors.0.details.fields.name.0', $message);
 
         $this->assertDatabaseCount('categories', 0);
     }
@@ -145,7 +145,7 @@ class StoreCategoryTest extends CategoryTestCase
 
         $this->postJson('/api/v1/categories', array_replace($this->validPayload(), $overrides))
             ->assertUnprocessable()
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
 
         $this->assertDatabaseCount('categories', 0);
     }
@@ -160,7 +160,7 @@ class StoreCategoryTest extends CategoryTestCase
             'name' => 'Music',
         ])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.name.0', 'The name has already been taken.');
+            ->assertJsonPath('errors.0.details.fields.name.0', 'The name has already been taken.');
 
         $this->assertDatabaseCount('categories', 1);
     }

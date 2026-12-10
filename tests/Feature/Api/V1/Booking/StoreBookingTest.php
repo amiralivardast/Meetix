@@ -23,12 +23,8 @@ class StoreBookingTest extends BookingTestCase
 
         $this->actingAs($customer)
             ->postJson("/api/v1/events/{$event->slug}/bookings", $this->validPayload($ticketType))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('contact')
-            ->assertJsonPath(
-                'errors.contact.0',
-                'Verify your email address or phone number before purchasing tickets.'
-            );
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'CONTACT_NOT_VERIFIED');
 
         $this->assertDatabaseCount('bookings', 0);
         $this->assertSame(0, $ticketType->fresh()->reserved_quantity);
@@ -140,8 +136,8 @@ class StoreBookingTest extends BookingTestCase
                     'quantity' => 1,
                 ]],
             ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('items');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'INSUFFICIENT_TICKET_INVENTORY');
 
         $this->assertDatabaseCount('bookings', 1);
         $this->assertSame(2, $ticketType->fresh()->reserved_quantity);
@@ -160,7 +156,7 @@ class StoreBookingTest extends BookingTestCase
 
         $this->postJson("/api/v1/events/{$event->slug}/bookings", $payload)
             ->assertStatus(409)
-            ->assertJsonPath('message', 'You already have a pending booking for this event.');
+            ->assertJsonPath('errors.0.code', 'PENDING_BOOKING_EXISTS');
 
         $this->assertDatabaseCount('bookings', 1);
         $this->assertSame(2, $ticketType->fresh()->reserved_quantity);
@@ -337,8 +333,8 @@ class StoreBookingTest extends BookingTestCase
 
         $this->actingAs($this->makeUser(UserRole::CUSTOMER))
             ->postJson("/api/v1/events/{$event->slug}/bookings", $this->validPayload($ticketType))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('event');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_NOT_BOOKABLE');
 
         $this->assertDatabaseCount('bookings', 0);
         $this->assertSame(0, $ticketType->fresh()->reserved_quantity);
@@ -355,8 +351,8 @@ class StoreBookingTest extends BookingTestCase
 
         $this->actingAs($this->makeUser(UserRole::CUSTOMER))
             ->postJson("/api/v1/events/{$event->slug}/bookings", $this->validPayload($ticketType))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('event');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_NOT_BOOKABLE');
 
         $this->assertDatabaseCount('bookings', 0);
     }
@@ -393,8 +389,8 @@ class StoreBookingTest extends BookingTestCase
 
         $this->actingAs($this->makeUser(UserRole::CUSTOMER))
             ->postJson("/api/v1/events/{$event->slug}/bookings", $this->validPayload($ticketType))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('items');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'TICKET_TYPE_NOT_ON_SALE');
 
         $this->assertDatabaseCount('bookings', 0);
         $this->assertSame(0, $ticketType->fresh()->reserved_quantity);
@@ -411,7 +407,8 @@ class StoreBookingTest extends BookingTestCase
 
         $this->actingAs($this->makeUser(UserRole::CUSTOMER))
             ->postJson("/api/v1/events/{$event->slug}/bookings", $this->validPayload($ticketType))
-            ->assertUnprocessable();
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'TICKET_TYPE_NOT_ON_SALE');
 
         $this->assertDatabaseCount('bookings', 0);
     }
@@ -425,8 +422,8 @@ class StoreBookingTest extends BookingTestCase
 
         $this->actingAs($this->makeUser(UserRole::CUSTOMER))
             ->postJson("/api/v1/events/{$event->slug}/bookings", $this->validPayload($first, $foreignTicketType))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('items');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'TICKET_TYPES_UNAVAILABLE');
 
         $this->assertDatabaseCount('bookings', 0);
         $this->assertSame(0, $first->fresh()->reserved_quantity);
@@ -445,8 +442,8 @@ class StoreBookingTest extends BookingTestCase
 
         $this->actingAs($this->makeUser(UserRole::CUSTOMER))
             ->postJson("/api/v1/events/{$event->slug}/bookings", $this->validPayload($available, $soldOut))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('items');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'INSUFFICIENT_TICKET_INVENTORY');
 
         $this->assertDatabaseCount('bookings', 0);
         $this->assertSame(0, $available->fresh()->reserved_quantity);
@@ -461,7 +458,7 @@ class StoreBookingTest extends BookingTestCase
             'empty items' => [['items' => []], 'items'],
             'item is not an array' => [['items' => ['not-an-object']], 'items.0'],
             'missing ticket type' => [['items' => [['quantity' => 1]]], 'items.0.ticket_type_ulid'],
-            'unknown ticket type' => [['items' => [['ticket_type_ulid' => '01J00000000000000000000000', 'quantity' => 1]]], 'items.0.ticket_type_ulid'],
+            'unknown ticket type' => [['items' => [['ticket_type_ulid' => '01J00000000000000000000000', 'quantity' => 1]]], 'items.0.ticket_type_ulid', 'TICKET_TYPES_UNAVAILABLE'],
             'missing quantity' => [['items' => [['ticket_type_ulid' => '01J00000000000000000000000']]], 'items.0.quantity'],
             'zero quantity' => [['items' => [['ticket_type_ulid' => '01J00000000000000000000000', 'quantity' => 0]]], 'items.0.quantity'],
             'quantity above limit' => [['items' => [['ticket_type_ulid' => '01J00000000000000000000000', 'quantity' => 101]]], 'items.0.quantity'],
@@ -470,15 +467,22 @@ class StoreBookingTest extends BookingTestCase
     }
 
     #[DataProvider('invalidBookingPayloads')]
-    public function test_invalid_payload_returns_422_without_creating_a_booking(array $payload, string $errorKey): void
-    {
+    public function test_invalid_payload_returns_expected_error_without_creating_a_booking(
+        array $payload,
+        string $errorKey,
+        ?string $errorCode = null
+    ): void {
         $event = $this->makeEvent();
         $ticketType = $this->makeTicketType($event);
 
-        $this->actingAs($this->makeUser(UserRole::CUSTOMER))
-            ->postJson("/api/v1/events/{$event->slug}/bookings", $payload)
-            ->assertUnprocessable()
-            ->assertJsonValidationErrorFor($errorKey);
+        $response = $this->actingAs($this->makeUser(UserRole::CUSTOMER))
+            ->postJson("/api/v1/events/{$event->slug}/bookings", $payload);
+
+        if ($errorCode === null) {
+            $response->assertUnprocessable()->assertApiValidationErrors($errorKey);
+        } else {
+            $response->assertConflict()->assertJsonPath('errors.0.code', $errorCode);
+        }
 
         $this->assertDatabaseCount('bookings', 0);
         $this->assertSame(0, $ticketType->fresh()->reserved_quantity);
@@ -493,7 +497,7 @@ class StoreBookingTest extends BookingTestCase
         $this->actingAs($this->makeUser(UserRole::CUSTOMER))
             ->postJson("/api/v1/events/{$event->slug}/bookings", $payload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('items.1.ticket_type_ulid');
+            ->assertApiValidationErrors('items.1.ticket_type_ulid');
 
         $this->assertDatabaseCount('bookings', 0);
         $this->assertSame(0, $ticketType->fresh()->reserved_quantity);
@@ -511,7 +515,7 @@ class StoreBookingTest extends BookingTestCase
         $this->actingAs($this->makeUser(UserRole::CUSTOMER))
             ->postJson("/api/v1/events/{$event->slug}/bookings", $this->validPayload(...$ticketTypes))
             ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('items');
+            ->assertApiValidationErrors('items');
 
         $this->assertDatabaseCount('bookings', 0);
         foreach ($ticketTypes as $ticketType) {
@@ -530,7 +534,7 @@ class StoreBookingTest extends BookingTestCase
         $this->actingAs($this->makeUser(UserRole::CUSTOMER))
             ->postJson("/api/v1/events/{$event->slug}/bookings", $payload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('items.0');
+            ->assertApiValidationErrors('items.0');
 
         $this->assertDatabaseCount('bookings', 0);
         $this->assertSame(0, $ticketType->fresh()->reserved_quantity);

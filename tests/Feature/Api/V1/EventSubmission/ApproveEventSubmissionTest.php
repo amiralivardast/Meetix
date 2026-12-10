@@ -8,7 +8,8 @@ use App\Enums\EventSubmissionStatus;
 use App\Enums\EventSubmissionType;
 use App\Enums\UserRole;
 use App\Models\EventSubmission;
-use Illuminate\Auth\Access\AuthorizationException;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -32,7 +33,8 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
 
         $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
             ->assertUnprocessable()
-            ->assertJsonPath('errors.category_id.0', 'The selected category is not active.');
+            ->assertJsonPath('errors.0.code', 'EVENT_CATEGORY_INACTIVE')
+            ->assertJsonPath('errors.0.details.fields.category_id.0', 'The selected event category is inactive.');
 
         $this->assertSame($event->category_id, $event->fresh()->category_id);
         $this->assertDatabaseHas('event_submissions', [
@@ -84,7 +86,8 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
 
         $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
             ->assertForbidden()
-            ->assertJsonPath('message', 'You cannot approve your own event submission.');
+            ->assertJsonPath('errors.0.code', 'EVENT_SELF_APPROVAL_FORBIDDEN')
+            ->assertJsonPath('errors.0.message', 'You cannot approve your own event submission.');
 
         $this->assertSame(EventStatus::PENDING, $event->fresh()->status);
         $this->assertDatabaseHas('event_submissions', [
@@ -104,8 +107,8 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         try {
             $this->app->make(ReviewEvent::class)->execute($submission, $admin, true);
             $this->fail('The action should reject self-approval.');
-        } catch (AuthorizationException $exception) {
-            $this->assertSame('You cannot approve your own event submission.', $exception->getMessage());
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::EVENT_SELF_APPROVAL_FORBIDDEN, $exception->errorCode);
         }
 
         $this->assertSame(EventSubmissionStatus::PENDING, $submission->fresh()->status);
@@ -136,8 +139,9 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         $this->actingAs($admin);
 
         $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.event.0', 'An event cannot be approved after it has started or ended.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_SUBMISSION_NOT_ACTIONABLE')
+            ->assertJsonPath('errors.0.message', 'This event submission can no longer be reviewed.');
 
         $this->assertSame(EventStatus::PENDING, $event->fresh()->status);
         $this->assertSame(EventSubmissionStatus::PENDING, $submission->fresh()->status);
@@ -161,8 +165,9 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         $this->actingAs($admin);
 
         $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.event.0', 'An event cannot be approved after it has started or ended.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_SUBMISSION_NOT_ACTIONABLE')
+            ->assertJsonPath('errors.0.message', 'This event submission can no longer be reviewed.');
 
         $this->assertSame(EventStatus::PENDING, $event->fresh()->status);
         $this->assertDatabaseHas('event_submissions', [
@@ -195,10 +200,11 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         $this->travelTo(Carbon::parse('2026-12-11 10:00:00'));
         $this->actingAs($admin)
             ->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
-            ->assertUnprocessable()
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_SUBMISSION_NOT_ACTIONABLE')
             ->assertJsonPath(
-                'errors.event.0',
-                'An event cannot be approved after it has started or ended.'
+                'errors.0.message',
+                'This event submission can no longer be reviewed.'
             );
 
         $this->assertSame($originalStartAt, $event->fresh()->start_at->toISOString());
@@ -279,8 +285,8 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         $this->actingAs($admin);
 
         $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.event.0', 'A completed event cannot be updated.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_SUBMISSION_NOT_ACTIONABLE');
 
         $this->assertDatabaseHas('events', [
             'id' => $event->id,
@@ -331,7 +337,7 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
             $this->actingAs($this->makeUser($role));
             $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
                 ->assertForbidden()
-                ->assertJsonPath('message', 'You are not authorized to approve event submissions.');
+                ->assertJsonPath('errors.0.message', 'You are not authorized to approve event submissions.');
         }
 
         $this->assertDatabaseHas('event_submissions', ['id' => $submission->id, 'status' => 'pending']);
@@ -347,8 +353,8 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
         $submission = $this->makeSubmission($event, $owner, status: EventSubmissionStatus::APPROVED);
 
         $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.submission.0', 'This submission has already been reviewed.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_SUBMISSION_NOT_ACTIONABLE');
     }
 
     public function test_approval_that_would_reduce_reserved_capacity_is_rejected_atomically(): void
@@ -368,10 +374,60 @@ class ApproveEventSubmissionTest extends EventSubmissionTestCase
 
         $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
             ->assertUnprocessable()
-            ->assertJsonPath('errors.ticket_types.0', 'Capacity cannot be lower than reserved quantity.');
+            ->assertJsonPath('errors.0.code', 'TICKET_CAPACITY_BELOW_RESERVED')
+            ->assertJsonPath('errors.0.details.fields.ticket_types.0', 'Capacity cannot be lower than the number of reserved tickets.');
 
         $this->assertDatabaseHas('events', ['id' => $event->id, 'title' => $event->title, 'status' => 'published']);
         $this->assertDatabaseHas('ticket_types', ['id' => $ticket->id, 'capacity' => 10]);
         $this->assertDatabaseHas('event_submissions', ['id' => $submission->id, 'status' => 'pending', 'reviewed_by' => null]);
+    }
+
+    public function test_approval_rejects_duplicate_image_ids_in_the_submission_snapshot(): void
+    {
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $admin = $this->makeUser(UserRole::ADMIN);
+        $event = $this->makeEvent(owner: $owner);
+        $image = $this->makeEventImage($event, 0);
+        $submission = $this->makeSubmission(
+            $event,
+            $owner,
+            EventSubmissionType::UPDATE,
+            snapshot: $this->snapshot($event, [
+                'images' => [$image->ulid, $image->ulid],
+            ])
+        );
+        $this->actingAs($admin);
+
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'DUPLICATE_SUBMISSION_IMAGES');
+
+        $this->assertSame(EventSubmissionStatus::PENDING, $submission->fresh()->status);
+        $this->assertSame(EventStatus::PUBLISHED, $event->fresh()->status);
+        $this->assertDatabaseHas('event_images', ['id' => $image->id]);
+    }
+
+    public function test_approval_rejects_image_ids_that_are_not_available_to_the_event(): void
+    {
+        $owner = $this->makeUser(UserRole::ORGANIZER);
+        $admin = $this->makeUser(UserRole::ADMIN);
+        $event = $this->makeEvent(owner: $owner);
+        $submission = $this->makeSubmission(
+            $event,
+            $owner,
+            EventSubmissionType::UPDATE,
+            snapshot: $this->snapshot($event, [
+                'images' => ['01arz3ndektsv4rrffq69g5fav'],
+            ])
+        );
+        $this->actingAs($admin);
+
+        $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'SUBMISSION_IMAGES_UNAVAILABLE');
+
+        $this->assertSame(EventSubmissionStatus::PENDING, $submission->fresh()->status);
+        $this->assertSame(EventStatus::PUBLISHED, $event->fresh()->status);
+        $this->assertDatabaseCount('event_images', 0);
     }
 }

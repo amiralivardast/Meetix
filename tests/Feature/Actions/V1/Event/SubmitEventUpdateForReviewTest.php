@@ -8,7 +8,8 @@ use App\Enums\EventSubmissionStatus;
 use App\Enums\EventSubmissionType;
 use App\Enums\UserRole;
 use App\Models\EventSubmission;
-use Illuminate\Validation\ValidationException;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Tests\Feature\Api\V1\Event\EventTestCase;
 
 class SubmitEventUpdateForReviewTest extends EventTestCase
@@ -21,11 +22,9 @@ class SubmitEventUpdateForReviewTest extends EventTestCase
         try {
             $this->action()->execute($organizer, $event, ['title' => 'Proposed title'], null);
             $this->fail('A pending event without its pending create submission was accepted.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(
-                'The pending event submission was not found.',
-                $exception->errors()['event'][0]
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::PENDING_EVENT_SUBMISSION_NOT_FOUND, $exception->errorCode);
+            $this->assertSame(404, $exception->errorCode->httpStatus());
         }
 
         $this->assertDatabaseCount('event_submissions', 0);
@@ -40,11 +39,9 @@ class SubmitEventUpdateForReviewTest extends EventTestCase
         try {
             $this->action()->execute($organizer, $event, ['title' => 'Proposed title'], null);
             $this->fail('A pending update was used for a pending event.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(
-                'The pending event submission was not found.',
-                $exception->errors()['event'][0]
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::PENDING_EVENT_SUBMISSION_NOT_FOUND, $exception->errorCode);
+            $this->assertSame(404, $exception->errorCode->httpStatus());
         }
 
         $this->assertDatabaseCount('event_submissions', 1);
@@ -59,11 +56,9 @@ class SubmitEventUpdateForReviewTest extends EventTestCase
         try {
             $this->action()->execute($organizer, $event, ['title' => 'Second proposal'], null);
             $this->fail('A second pending submission was created.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(
-                'This event already has a pending submission.',
-                $exception->errors()['event'][0]
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::EVENT_ALREADY_HAS_PENDING_SUBMISSION, $exception->errorCode);
+            $this->assertSame(409, $exception->errorCode->httpStatus());
         }
 
         $this->assertDatabaseCount('event_submissions', 1);

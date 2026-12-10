@@ -108,7 +108,7 @@ class StoreEventTest extends EventTestCase
         $this->postJson('/api/v1/events', $payload)
             ->assertUnprocessable()
             ->assertJsonPath(
-                'errors.start_at.0',
+                'errors.0.details.fields.start_at.0',
                 'The start at must be an ISO 8601 date-time with a timezone offset.'
             );
 
@@ -123,11 +123,11 @@ class StoreEventTest extends EventTestCase
 
         $response = $this->postJson('/api/v1/events', $payload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('ticket_types.0.sales_start_at');
+            ->assertApiValidationErrors('ticket_types.0.sales_start_at');
 
         $this->assertSame(
             ['The ticket_types.0.sales_start_at must be an ISO 8601 date-time with a timezone offset.'],
-            $response->json('errors')['ticket_types.0.sales_start_at']
+            $response->json('errors.0.details.fields')['ticket_types.0.sales_start_at']
         );
 
         $this->assertDatabaseCount('events', 0);
@@ -142,7 +142,7 @@ class StoreEventTest extends EventTestCase
 
         $this->postJson('/api/v1/events', $payload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('ticket_types.0.id');
+            ->assertApiValidationErrors('ticket_types.0.id');
 
         $this->assertDatabaseCount('events', 1);
         $this->assertDatabaseCount('event_submissions', 0);
@@ -156,7 +156,7 @@ class StoreEventTest extends EventTestCase
 
         $this->postJson('/api/v1/events', $payload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('ticket_types.0.id');
+            ->assertApiValidationErrors('ticket_types.0.id');
 
         $this->assertDatabaseCount('events', 0);
         $this->assertDatabaseCount('event_submissions', 0);
@@ -209,7 +209,7 @@ class StoreEventTest extends EventTestCase
 
         $this->postJson('/api/v1/events', array_replace($this->validEventPayload(), $override))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors($field);
+            ->assertApiValidationErrors($field);
 
         $this->assertDatabaseCount('events', 0);
         $this->assertDatabaseCount('event_submissions', 0);
@@ -222,7 +222,8 @@ class StoreEventTest extends EventTestCase
 
         $this->postJson('/api/v1/events', $this->validEventPayload($category))
             ->assertUnprocessable()
-            ->assertJsonPath('errors.category_id.0', 'The selected category id is invalid.');
+            ->assertJsonPath('errors.0.code', 'EVENT_CATEGORY_INACTIVE')
+            ->assertJsonPath('errors.0.message', 'The selected event category is inactive.');
 
         $this->assertDatabaseCount('events', 0);
     }
@@ -235,12 +236,12 @@ class StoreEventTest extends EventTestCase
         $this->postJson('/api/v1/events', [
             ...$payload,
             'start_at' => now()->subMinute()->toISOString(),
-        ])->assertUnprocessable()->assertJsonValidationErrors('start_at');
+        ])->assertUnprocessable()->assertApiValidationErrors('start_at');
 
         $this->postJson('/api/v1/events', [
             ...$payload,
             'end_at' => now()->addDays(9)->toISOString(),
-        ])->assertUnprocessable()->assertJsonValidationErrors('end_at');
+        ])->assertUnprocessable()->assertApiValidationErrors('end_at');
 
         $this->assertDatabaseCount('events', 0);
     }
@@ -258,7 +259,7 @@ class StoreEventTest extends EventTestCase
 
         $this->postJson('/api/v1/events', $payload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors([
+            ->assertApiValidationErrors([
                 'ticket_types.0.price',
                 'ticket_types.0.capacity',
                 'ticket_types.0.sales_end_at',
@@ -275,7 +276,7 @@ class StoreEventTest extends EventTestCase
 
         $this->postJson('/api/v1/events', $payload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('ticket_types.1.name');
+            ->assertApiValidationErrors('ticket_types.1.name');
 
         $this->assertDatabaseCount('events', 0);
     }

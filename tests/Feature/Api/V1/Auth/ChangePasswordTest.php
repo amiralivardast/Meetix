@@ -65,8 +65,9 @@ class ChangePasswordTest extends TestCase
                 'current_password' => 'incorrect-password',
             ])
             ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'CURRENT_PASSWORD_INVALID')
             ->assertJsonPath(
-                'errors.current_password.0',
+                'errors.0.details.fields.current_password.0',
                 'The current password is incorrect.'
             );
 
@@ -133,7 +134,7 @@ class ChangePasswordTest extends TestCase
         $this->withToken($token)
             ->putJson('/api/v1/me/password', array_replace($this->validPayload(), $overrides))
             ->assertUnprocessable()
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
 
         $this->assertTrue(Hash::check('current-password', $user->fresh()->password));
         $this->assertDatabaseCount('personal_access_tokens', 1);

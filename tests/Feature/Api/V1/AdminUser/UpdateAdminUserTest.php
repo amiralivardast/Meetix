@@ -81,8 +81,8 @@ class UpdateAdminUserTest extends AdminUserTestCase
         $this->actingAs($this->admin());
 
         $this->patchJson("/api/v1/admin/users/{$target->id}", ['role' => UserRole::ADMIN->value])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('role');
+            ->assertForbidden()
+            ->assertJsonPath('errors.0.code', 'PLATFORM_OWNER_REQUIRED');
 
         $this->assertSame(UserRole::CUSTOMER, $target->fresh()->role);
     }
@@ -310,8 +310,8 @@ class UpdateAdminUserTest extends AdminUserTestCase
             'role' => 'admin',
             'status' => 'suspended',
         ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('status');
+            ->assertForbidden()
+            ->assertJsonPath('errors.0.code', 'PLATFORM_OWNER_REQUIRED');
 
         $this->assertSame(UserRole::CUSTOMER, $target->fresh()->role);
         $this->assertSame(UserStatus::ACTIVE, $target->fresh()->status);
@@ -320,11 +320,12 @@ class UpdateAdminUserTest extends AdminUserTestCase
     public function test_suspended_account_cannot_be_promoted_to_admin_without_reactivation(): void
     {
         $target = $this->makeUser(UserRole::CUSTOMER, UserStatus::SUSPENDED);
-        $this->actingAs($this->admin());
+        $this->actingAs($this->makeUser(UserRole::PLATFORM_OWNER));
 
         $this->patchJson("/api/v1/admin/users/{$target->id}", ['role' => 'admin'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('status');
+            ->assertJsonPath('errors.0.code', 'ADMIN_MUST_REMAIN_ACTIVE')
+            ->assertApiValidationErrors('status');
 
         $this->assertSame(UserRole::CUSTOMER, $target->fresh()->role);
         $this->assertSame(UserStatus::SUSPENDED, $target->fresh()->status);
@@ -337,7 +338,8 @@ class UpdateAdminUserTest extends AdminUserTestCase
 
         foreach ([['role' => 'customer'], ['status' => 'suspended']] as $payload) {
             $this->patchJson("/api/v1/admin/users/{$admin->id}", $payload)
-                ->assertForbidden();
+                ->assertForbidden()
+                ->assertJsonPath('errors.0.code', 'USER_ACCESS_CHANGE_NOT_ALLOWED');
         }
 
         $this->assertSame(UserRole::ADMIN, $admin->fresh()->role);
@@ -352,7 +354,8 @@ class UpdateAdminUserTest extends AdminUserTestCase
 
         foreach ([['role' => 'customer'], ['status' => 'suspended']] as $payload) {
             $this->patchJson("/api/v1/admin/users/{$targetAdmin->id}", $payload)
-                ->assertForbidden();
+                ->assertConflict()
+                ->assertJsonPath('errors.0.code', 'ADMIN_ACCOUNT_PROTECTED');
         }
 
         $this->assertSame(UserRole::ADMIN, $targetAdmin->fresh()->role);
@@ -391,7 +394,7 @@ class UpdateAdminUserTest extends AdminUserTestCase
 
         $this->patchJson("/api/v1/admin/users/{$target->id}", [])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('user');
+            ->assertApiValidationErrors('user');
     }
 
     public static function invalidUpdateValues(): array
@@ -414,7 +417,7 @@ class UpdateAdminUserTest extends AdminUserTestCase
 
         $this->patchJson("/api/v1/admin/users/{$target->id}", $payload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors($field);
+            ->assertApiValidationErrors($field);
 
         $this->assertSame(UserRole::CUSTOMER, $target->fresh()->role);
         $this->assertSame(UserStatus::ACTIVE, $target->fresh()->status);

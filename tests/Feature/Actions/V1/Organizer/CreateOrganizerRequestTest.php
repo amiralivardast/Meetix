@@ -6,8 +6,9 @@ use App\Actions\V1\Organizer\CreateOrganizerRequest;
 use App\Enums\OrganizerRequestStatus;
 use App\Enums\UserRole;
 use App\Models\OrganizerRequest as OrganizerRequestModel;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Api\V1\OrganizerRequest\OrganizerRequestTestCase;
 
@@ -39,11 +40,9 @@ class CreateOrganizerRequestTest extends OrganizerRequestTestCase
                 ['message' => $this->validMessage()]
             );
             $this->fail('A second pending organizer request was created.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(
-                'You already have a pending organizer request.',
-                $exception->errors()['request'][0]
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::ORGANIZER_REQUEST_ALREADY_PENDING, $exception->errorCode);
+            $this->assertSame(409, $exception->errorCode->httpStatus());
         }
 
         $this->assertSame(OrganizerRequestStatus::PENDING, $existing->fresh()->status);
@@ -90,11 +89,9 @@ class CreateOrganizerRequestTest extends OrganizerRequestTestCase
                 ['message' => $this->validMessage()]
             );
             $this->fail('A user who is no longer a customer created a request.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(
-                'Only customers can request organizer access.',
-                $exception->errors()['role'][0]
-            );
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::ORGANIZER_REQUEST_CUSTOMER_ONLY, $exception->errorCode);
+            $this->assertSame(403, $exception->errorCode->httpStatus());
         }
 
         $this->assertDatabaseCount('organizer_requests', 0);

@@ -51,8 +51,9 @@ class StoreOrganizerRequestTest extends OrganizerRequestTestCase
             'message' => $this->validMessage(),
         ])
             ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'ORGANIZER_PHONE_NOT_VERIFIED')
             ->assertJsonPath(
-                'errors.phone.0',
+                'errors.0.details.fields.phone.0',
                 'Verify your phone number before requesting organizer access.'
             );
 
@@ -83,7 +84,8 @@ class StoreOrganizerRequestTest extends OrganizerRequestTestCase
 
         $this->postJson('/api/v1/organizer-requests', [
             'message' => $this->validMessage(),
-        ])->assertForbidden();
+        ])->assertForbidden()
+            ->assertJsonPath('errors.0.code', 'ORGANIZER_REQUEST_CUSTOMER_ONLY');
 
         $this->assertDatabaseCount('organizer_requests', 0);
     }
@@ -107,7 +109,7 @@ class StoreOrganizerRequestTest extends OrganizerRequestTestCase
 
         $this->postJson('/api/v1/organizer-requests', ['message' => $message])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.message.0', $expectedMessage);
+            ->assertJsonPath('errors.0.details.fields.message.0', $expectedMessage);
 
         $this->assertDatabaseCount('organizer_requests', 0);
     }
@@ -121,8 +123,9 @@ class StoreOrganizerRequestTest extends OrganizerRequestTestCase
         $this->postJson('/api/v1/organizer-requests', [
             'message' => $this->validMessage(),
         ])
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.request.0', 'You already have a pending organizer request.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'ORGANIZER_REQUEST_ALREADY_PENDING')
+            ->assertJsonPath('errors.0.details.fields.request.0', 'You already have a pending organizer request.');
 
         $this->assertDatabaseCount('organizer_requests', 1);
     }

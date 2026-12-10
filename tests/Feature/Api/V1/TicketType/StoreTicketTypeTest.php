@@ -40,11 +40,8 @@ class StoreTicketTypeTest extends TicketTypeTestCase
             $this->actingAs($admin);
 
             $this->postJson("/api/v1/events/{$event->slug}/ticket-types", $this->validPayload())
-                ->assertForbidden()
-                ->assertJsonPath(
-                    'message',
-                    'Ticket types cannot be changed for cancelled or completed events.'
-                );
+                ->assertConflict()
+                ->assertJsonPath('errors.0.code', 'TICKET_TYPE_CHANGES_NOT_ALLOWED');
         }
 
         $this->assertDatabaseCount('ticket_types', 0);
@@ -77,7 +74,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
 
         $this->postJson("/api/v1/events/{$event->slug}/ticket-types", $this->validPayload())
             ->assertForbidden()
-            ->assertJsonPath('message', 'Only administrators can create ticket types.');
+            ->assertJsonPath('errors.0.message', 'Only administrators can create ticket types.');
 
         $this->assertDatabaseCount('ticket_types', 0);
     }
@@ -89,7 +86,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
 
         $this->postJson("/api/v1/events/{$event->slug}/ticket-types", [])
             ->assertForbidden()
-            ->assertJsonPath('message', 'Only administrators can create ticket types.');
+            ->assertJsonPath('errors.0.message', 'Only administrators can create ticket types.');
     }
 
     public function test_creation_rejects_sales_datetime_without_timezone_offset(): void
@@ -102,7 +99,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
         $this->postJson("/api/v1/events/{$event->slug}/ticket-types", $payload)
             ->assertUnprocessable()
             ->assertJsonPath(
-                'errors.sales_start_at.0',
+                'errors.0.details.fields.sales_start_at.0',
                 'The sales start at must be an ISO 8601 date-time with a timezone offset.'
             );
 
@@ -135,7 +132,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
 
         $this->postJson("/api/v1/events/{$event->slug}/ticket-types", array_replace($this->validPayload(), $override))
             ->assertUnprocessable()
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
 
         $this->assertDatabaseCount('ticket_types', 0);
     }
@@ -158,7 +155,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
 
         $this->postJson("/api/v1/events/{$event->slug}/ticket-types", array_replace($this->validPayload(), $override))
             ->assertUnprocessable()
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
 
         $this->assertDatabaseCount('ticket_types', 0);
     }
@@ -171,7 +168,7 @@ class StoreTicketTypeTest extends TicketTypeTestCase
 
         $this->postJson("/api/v1/events/{$event->slug}/ticket-types", $this->validPayload())
             ->assertUnprocessable()
-            ->assertJsonPath('errors.name.0', 'The name has already been taken.');
+            ->assertJsonPath('errors.0.details.fields.name.0', 'The name has already been taken.');
 
         $this->assertDatabaseCount('ticket_types', 1);
     }

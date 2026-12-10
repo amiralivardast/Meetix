@@ -38,8 +38,9 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
 
             $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", ['price' => 2500])
                 ->assertForbidden()
+                ->assertJsonPath('errors.0.code', 'FORBIDDEN')
                 ->assertJsonPath(
-                    'message',
+                    'errors.0.message',
                     'Ticket types cannot be changed for cancelled or completed events.'
                 );
 
@@ -71,7 +72,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
 
         $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", ['price' => 2000])
             ->assertForbidden()
-            ->assertJsonPath('message', 'Only administrators can update ticket types.');
+            ->assertJsonPath('errors.0.message', 'Only administrators can update ticket types.');
 
         $this->assertDatabaseHas('ticket_types', ['id' => $ticketType->id, 'price' => 1000]);
     }
@@ -83,7 +84,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
 
         $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", [])
             ->assertForbidden()
-            ->assertJsonPath('message', 'Only administrators can update ticket types.');
+            ->assertJsonPath('errors.0.message', 'Only administrators can update ticket types.');
     }
 
     public static function invalidFields(): array
@@ -108,7 +109,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
 
         $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", $override)
             ->assertUnprocessable()
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
     }
 
     public static function invalidSalesDates(): array
@@ -143,7 +144,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
 
         $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", $payload)
             ->assertUnprocessable()
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
     }
 
     public function test_update_rejects_sales_datetime_without_timezone_offset(): void
@@ -156,7 +157,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
         ])
             ->assertUnprocessable()
             ->assertJsonPath(
-                'errors.sales_end_at.0',
+                'errors.0.details.fields.sales_end_at.0',
                 'The sales end at must be an ISO 8601 date-time with a timezone offset.'
             );
 
@@ -175,7 +176,7 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
 
         $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", ['name' => 'Premium'])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.name.0', 'The name has already been taken.');
+            ->assertJsonPath('errors.0.details.fields.name.0', 'The name has already been taken.');
 
         $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", ['name' => 'General'])
             ->assertOk()
@@ -192,7 +193,8 @@ class UpdateTicketTypeTest extends TicketTypeTestCase
 
         $this->patchJson("/api/v1/ticket-types/{$ticketType->ulid}", ['capacity' => 4])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.capacity.0', 'Capacity cannot be lower than reserved quantity.');
+            ->assertJsonPath('errors.0.code', 'TICKET_CAPACITY_BELOW_RESERVED')
+            ->assertJsonPath('errors.0.details.fields.capacity.0', 'Capacity cannot be lower than the number of reserved tickets.');
 
         $this->assertDatabaseHas('ticket_types', ['id' => $ticketType->id, 'capacity' => 10]);
     }

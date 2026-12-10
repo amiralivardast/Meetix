@@ -155,6 +155,6 @@ class IndexAdminUsersTest extends AdminUserTestCase
 
         $this->getJson('/api/v1/admin/users?'.http_build_query($filters))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors($field);
+            ->assertApiValidationErrors($field);
     }
 }

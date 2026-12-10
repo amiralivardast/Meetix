@@ -29,7 +29,7 @@ class AdminIndexEventSubmissionsTest extends EventSubmissionTestCase
 
         $this->getJson('/api/v1/admin/event-submissions')
             ->assertForbidden()
-            ->assertJsonPath('message', 'You are not authorized to view event submissions.');
+            ->assertJsonPath('errors.0.message', 'You are not authorized to view event submissions.');
     }
 
     public function test_admin_sees_all_submissions_with_pending_first_and_full_relationships(): void
@@ -120,7 +120,7 @@ class AdminIndexEventSubmissionsTest extends EventSubmissionTestCase
 
         $this->getJson('/api/v1/admin/event-submissions?status=unknown')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('status');
+            ->assertApiValidationErrors('status');
 
         $this->assertModelExists($update);
     }
@@ -131,15 +131,15 @@ class AdminIndexEventSubmissionsTest extends EventSubmissionTestCase
 
         $this->getJson('/api/v1/admin/event-submissions?type=unknown')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('type');
+            ->assertApiValidationErrors('type');
 
         $this->getJson('/api/v1/admin/event-submissions?search%5B%5D=event')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('search');
+            ->assertApiValidationErrors('search');
 
         $this->getJson('/api/v1/admin/event-submissions?search='.str_repeat('a', 256))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('search');
+            ->assertApiValidationErrors('search');
     }
 
     public function test_non_admin_is_forbidden_before_invalid_filter_values_are_validated(): void
@@ -148,6 +148,6 @@ class AdminIndexEventSubmissionsTest extends EventSubmissionTestCase
 
         $this->getJson('/api/v1/admin/event-submissions?status=unknown')
             ->assertForbidden()
-            ->assertJsonPath('message', 'You are not authorized to view event submissions.');
+            ->assertJsonPath('errors.0.message', 'You are not authorized to view event submissions.');
     }
 }

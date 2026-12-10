@@ -140,7 +140,7 @@ class UpdateProfileTest extends TestCase
         $this->withToken($token)
             ->patchJson('/api/v1/me', ['email' => 'new-email@example.test'])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.email.0', 'The email field is prohibited.');
+            ->assertJsonPath('errors.0.details.fields.email.0', 'The email field is prohibited.');
 
         $user->refresh();
         $this->assertSame('old-email@example.test', $user->email);
@@ -232,8 +232,8 @@ class UpdateProfileTest extends TestCase
                 ...$payload,
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors($field)
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertApiValidationErrors($field)
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
 
         $user->refresh();
         $this->assertSame('Original Name', $user->name);
@@ -272,8 +272,8 @@ class UpdateProfileTest extends TestCase
                 $field => $value,
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors($field)
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertApiValidationErrors($field)
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
 
         $user->refresh();
         $this->assertSame('Original Name', $user->name);
@@ -403,7 +403,7 @@ class UpdateProfileTest extends TestCase
                 'avatar' => UploadedFile::fake()->create('document.txt', 10, 'text/plain'),
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('avatar');
+            ->assertApiValidationErrors('avatar');
 
         $this->assertNull($user->fresh()->avatar_path);
         Storage::disk('public')->assertDirectoryEmpty('avatars/'.$user->getKey());
@@ -423,7 +423,7 @@ class UpdateProfileTest extends TestCase
                 'avatar' => UploadedFile::fake()->image('large.png')->size(2049),
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('avatar');
+            ->assertApiValidationErrors('avatar');
 
         $this->assertSame($oldPath, $user->fresh()->avatar_path);
         Storage::disk('public')->assertExists($oldPath);
@@ -459,7 +459,7 @@ class UpdateProfileTest extends TestCase
         $this->withToken($token)
             ->post('/api/v1/me/avatar')
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('avatar');
+            ->assertApiValidationErrors('avatar');
 
         $this->assertNull($user->fresh()->avatar_path);
         Storage::disk('public')->assertDirectoryEmpty('avatars/'.$user->getKey());
@@ -518,8 +518,8 @@ class UpdateProfileTest extends TestCase
         $this->withToken($token)
             ->patchJson('/api/v1/me', $payload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors($field)
-            ->assertJsonPath("errors.{$field}.0", $message);
+            ->assertApiValidationErrors($field)
+            ->assertJsonPath("errors.0.details.fields.{$field}.0", $message);
 
         $this->assertSame('Original Name', $user->fresh()->name);
     }

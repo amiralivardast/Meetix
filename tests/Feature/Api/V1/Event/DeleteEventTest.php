@@ -157,14 +157,14 @@ class DeleteEventTest extends EventTestCase
 
         $this->actingAs($this->makeUser(UserRole::ADMIN));
         $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.submission.0', 'This submission was cancelled with its event.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_SUBMISSION_NOT_ACTIONABLE');
 
         $this->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/reject", [
             'rejection_reason' => 'Event was cancelled by its organizer.',
         ])
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.submission.0', 'This submission was cancelled with its event.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_SUBMISSION_NOT_ACTIONABLE');
 
         $this->assertDatabaseHas('events', ['id' => $event->id, 'status' => EventStatus::CANCELLED->value]);
         $this->assertDatabaseHas('event_submissions', ['id' => $submission->id, 'status' => 'cancelled']);
@@ -176,8 +176,8 @@ class DeleteEventTest extends EventTestCase
         $this->actingAs($this->makeUser(UserRole::ADMIN));
 
         $this->deleteJson("/api/v1/events/{$event->slug}")
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.event.0', 'Completed events cannot be cancelled.');
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'EVENT_NOT_CANCELLABLE');
 
         $this->assertDatabaseHas('events', ['id' => $event->id, 'status' => EventStatus::COMPLETED->value]);
     }

@@ -7,9 +7,10 @@ use App\Enums\BookingStatus;
 use App\Enums\EventStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Support\Api\ApiErrorCode;
+use App\Support\Api\ApiErrorException;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Tests\Feature\Api\V1\Booking\BookingTestCase;
 
 class IssueTicketsForConfirmedBookingTest extends BookingTestCase
@@ -80,8 +81,8 @@ class IssueTicketsForConfirmedBookingTest extends BookingTestCase
         try {
             app(IssueTicketsForConfirmedBooking::class)->execute($booking);
             $this->fail('Issuing tickets for a non-confirmed booking should fail.');
-        } catch (ConflictHttpException $exception) {
-            $this->assertSame('Tickets can only be issued for a confirmed booking.', $exception->getMessage());
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::BOOKING_NOT_CONFIRMED, $exception->errorCode);
         }
 
         $this->assertDatabaseCount('tickets', 0);
@@ -111,8 +112,8 @@ class IssueTicketsForConfirmedBookingTest extends BookingTestCase
         try {
             app(IssueTicketsForConfirmedBooking::class)->execute($booking);
             $this->fail('Issuance should fail for an unavailable or ended event.');
-        } catch (ConflictHttpException $exception) {
-            $this->assertSame('Tickets cannot be issued for an unavailable or ended event.', $exception->getMessage());
+        } catch (ApiErrorException $exception) {
+            $this->assertSame(ApiErrorCode::EVENT_NOT_AVAILABLE_FOR_TICKET_ISSUANCE, $exception->errorCode);
         }
 
         $this->assertDatabaseCount('tickets', 0);
