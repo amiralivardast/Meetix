@@ -66,6 +66,9 @@ class EventImagesTest extends EventTestCase
         $this->actingAs($this->makeUser(UserRole::ORGANIZER))
             ->get($previewUrl)
             ->assertForbidden();
+        $this->actingAs($this->makeUser(UserRole::ADMIN))
+            ->get($previewUrl)
+            ->assertOk();
 
         $this->actingAs($this->makeUser(UserRole::ADMIN))
             ->patchJson("/api/v1/admin/event-submissions/{$submission->ulid}/approve")
@@ -382,5 +385,19 @@ class EventImagesTest extends EventTestCase
         $this->deleteJson("/api/v1/events/{$event->slug}/images/01arz3ndektsv4rrffq69g5fav")
             ->assertNotFound()
             ->assertJsonPath('errors.0.code', 'NOT_FOUND');
+    }
+
+    public function test_pending_event_image_with_a_missing_file_returns_event_image_not_found(): void
+    {
+        Storage::fake('local');
+        $organizer = $this->makeUser(UserRole::ORGANIZER);
+        $event = $this->makeEvent(owner: $organizer);
+        $submission = $this->makeSubmission($event, $organizer);
+        $image = $this->makeEventImage($event, 0, $submission);
+        $this->actingAs($organizer);
+
+        $this->getJson(route('api.v1.event-images.show', $image->ulid))
+            ->assertNotFound()
+            ->assertJsonPath('errors.0.code', 'EVENT_IMAGE_NOT_FOUND');
     }
 }

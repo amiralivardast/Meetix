@@ -4,24 +4,19 @@ namespace App\Actions\V1\Event;
 
 use App\Enums\EventStatus;
 use App\Enums\EventSubmissionStatus;
-use App\Enums\EventSubmissionType;
 use App\Models\Event;
-use App\Models\EventImage;
 use App\Models\EventSubmission;
 use App\Models\User;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use App\Support\Api\ApiErrorCode;
-use App\Support\Api\ApiErrorException;
 use Throwable;
 
 class ReviewEvent
 {
     public function __construct(
-        private readonly SyncEventTicketTypes $syncTicketTypes,
-        private readonly GenerateUniqueEventSlug $generateSlug,
-        private readonly EnsureEventCategoryIsActive $ensureCategoryIsActive,
-        private readonly StoreEventImages $storeImages
+        private readonly EnsureEventSubmissionReviewable $ensureReviewable,
+        private readonly ApplyEventSubmissionSnapshot $applySnapshot,
+        private readonly RejectEventSubmission $rejectSubmission,
+        private readonly CleanupEventSubmissionImageFiles $cleanupImageFiles
     ) {}
 
     public function execute(
@@ -30,8 +25,8 @@ class ReviewEvent
         bool $approved,
         ?string $rejectionReason = null
     ): EventSubmission {
+        $publishedImagePaths = [];
         $removedImageAssets = [];
-        $publishedPendingImagePaths = [];
 
         try {
             $result = DB::transaction(function () use (
@@ -39,240 +34,59 @@ class ReviewEvent
                 $admin,
                 $approved,
                 $rejectionReason,
-                &$removedImageAssets,
-                &$publishedPendingImagePaths
-            ) {
-                // Lock in the same order as event updates and cancellations:
-                // event first, then its submission rows.
+                &$publishedImagePaths,
+                &$removedImageAssets
+            ): EventSubmission {
                 $event = Event::query()
                     ->lockForUpdate()
                     ->findOrFail($submission->event_id);
-
-                $submission = EventSubmission::query()
+                $lockedSubmission = EventSubmission::query()
                     ->lockForUpdate()
                     ->findOrFail($submission->id);
 
-                if ($approved && $submission->submitted_by === $admin->id) {
-                    throw new ApiErrorException(ApiErrorCode::EVENT_SELF_APPROVAL_FORBIDDEN);
-                }
-
-                if ($submission->status === EventSubmissionStatus::CANCELLED) {
-                    throw ApiErrorException::forField(ApiErrorCode::EVENT_SUBMISSION_NOT_ACTIONABLE, 'submission');
-                }
-
-                if ($submission->status !== EventSubmissionStatus::PENDING) {
-                    throw ApiErrorException::forField(ApiErrorCode::EVENT_SUBMISSION_NOT_ACTIONABLE, 'submission');
-                }
-
-                if ($approved && $event->status === EventStatus::CANCELLED) {
-                    throw ApiErrorException::forField(ApiErrorCode::EVENT_SUBMISSION_NOT_ACTIONABLE, 'event');
-                }
-
-                if ($approved && $event->status === EventStatus::COMPLETED) {
-                    throw ApiErrorException::forField(ApiErrorCode::EVENT_SUBMISSION_NOT_ACTIONABLE, 'event');
-                }
-
-                $approvalTime = now();
-                $proposedStartAt = Carbon::parse(
-                    $submission->snapshot['start_at'] ?? $event->start_at
-                );
-                $proposedEndAt = Carbon::parse(
-                    $submission->snapshot['end_at'] ?? $event->end_at
-                );
-
-                if (
-                    $approved && (
-                        $proposedStartAt->lessThanOrEqualTo($approvalTime) ||
-                        $proposedEndAt->lessThanOrEqualTo($approvalTime)
-                    )
-                ) {
-                    throw ApiErrorException::forField(ApiErrorCode::EVENT_SUBMISSION_NOT_ACTIONABLE, 'event');
-                }
+                $this->ensureReviewable->execute($lockedSubmission, $event, $admin, $approved);
 
                 if ($approved) {
-                    $removedImageAssets = $this->applySnapshot(
+                    $imageResult = $this->applySnapshot->execute(
                         $event,
-                        $submission,
-                        $publishedPendingImagePaths
+                        $lockedSubmission,
+                        $publishedImagePaths
                     );
-
+                    $removedImageAssets = $imageResult['removed_assets'];
                     $event->status = EventStatus::PUBLISHED;
                     $event->approved_by = $admin->id;
                     $event->approved_at = now();
                     $event->rejection_reason = null;
                     $event->save();
-
-                    $submission->status = EventSubmissionStatus::APPROVED;
-                    $submission->rejection_reason = null;
+                    $lockedSubmission->status = EventSubmissionStatus::APPROVED;
+                    $lockedSubmission->rejection_reason = null;
                 } else {
-                    $submission->status = EventSubmissionStatus::REJECTED;
-                    $submission->rejection_reason = $rejectionReason;
-                    $removedImageAssets = $this->discardPendingImages($event, $submission);
-                    $submission->snapshot = [
-                        ...$submission->snapshot,
-                        'images' => $event->publishedImages()->pluck('ulid')->all(),
-                    ];
-
-                    if (
-                        $submission->type === EventSubmissionType::CREATE &&
-                        $event->status !== EventStatus::CANCELLED
-                    ) {
-                        $event->status = EventStatus::REJECTED;
-                        $event->rejection_reason = $rejectionReason;
-                        $event->save();
-                    }
+                    $removedImageAssets = $this->rejectSubmission->execute(
+                        $event,
+                        $lockedSubmission,
+                        $rejectionReason
+                    );
                 }
 
-                $submission->reviewed_by = $admin->id;
-                $submission->reviewed_at = now();
-                $submission->save();
+                $lockedSubmission->reviewed_by = $admin->id;
+                $lockedSubmission->reviewed_at = now();
+                $lockedSubmission->save();
 
-                return $submission->refresh()->load([
+                return $lockedSubmission->refresh()->load([
                     'event.images',
                     'submitter',
                     'reviewer',
                 ]);
             });
         } catch (Throwable $exception) {
-            $this->storeImages->deletePaths(
-                $publishedPendingImagePaths,
-                $submission->event_id
-            );
+            $this->cleanupImageFiles->removePublishedCopies($publishedImagePaths, $submission->event_id);
 
             throw $exception;
         }
 
-        $this->storeImages->deletePaths(
-            $publishedPendingImagePaths,
-            $result->event_id,
-            'local'
-        );
-
-        foreach (collect($removedImageAssets)->groupBy('disk') as $disk => $assets) {
-            $this->storeImages->deletePaths(
-                $assets->pluck('path')->all(),
-                $result->event_id,
-                $disk
-            );
-        }
+        $this->cleanupImageFiles->removeTemporaryCopies($publishedImagePaths, $result->event_id);
+        $this->cleanupImageFiles->removeAssets($removedImageAssets, $result->event_id);
 
         return $result;
-    }
-
-    /**
-     * @param  array<string>  $publishedPendingImagePaths
-     * @return array<array{path: string, disk: string}>
-     */
-    private function applySnapshot(
-        Event $event,
-        EventSubmission $submission,
-        array &$publishedPendingImagePaths
-    ): array {
-        $snapshot = $submission->snapshot;
-        $this->ensureCategoryIsActive->execute((int) $snapshot['category_id']);
-
-        $event->category_id = $snapshot['category_id'];
-        $event->title = $snapshot['title'];
-        $event->slug = $this->generateSlug->execute(
-            $snapshot['slug'],
-            $event
-        );
-        $event->description = $snapshot['description'];
-        $event->location = $snapshot['location'];
-        $event->start_at = $snapshot['start_at'];
-        $event->end_at = $snapshot['end_at'];
-        $event->save();
-
-        $this->syncTicketTypes->execute(
-            $event,
-            $snapshot['ticket_types'] ?? []
-        );
-
-        return $this->applyImageSnapshot(
-            $event,
-            $submission,
-            $snapshot['images'] ?? $event->publishedImages()->pluck('ulid')->all(),
-            $publishedPendingImagePaths
-        );
-    }
-
-    /**
-     * @param  array<string>  $imageUlids
-     * @param  array<string>  $publishedPendingImagePaths
-     * @return array<array{path: string, disk: string}>
-     */
-    private function applyImageSnapshot(
-        Event $event,
-        EventSubmission $submission,
-        array $imageUlids,
-        array &$publishedPendingImagePaths
-    ): array {
-        if (count($imageUlids) !== count(array_unique($imageUlids))) {
-            throw ApiErrorException::forField(ApiErrorCode::DUPLICATE_SUBMISSION_IMAGES, 'images');
-        }
-
-        $images = $event->images()
-            ->whereIn('ulid', $imageUlids)
-            ->where(function ($query) use ($submission): void {
-                $query->whereNull('event_submission_id')
-                    ->orWhere('event_submission_id', $submission->getKey());
-            })
-            ->lockForUpdate()
-            ->get()
-            ->keyBy('ulid');
-
-        if ($images->count() !== count($imageUlids)) {
-            throw ApiErrorException::forField(ApiErrorCode::SUBMISSION_IMAGES_UNAVAILABLE, 'images');
-        }
-
-        $pendingPaths = $images
-            ->filter(fn (EventImage $image): bool => $image->event_submission_id === $submission->getKey())
-            ->pluck('path')
-            ->all();
-        $publishedPendingImagePaths = $this->storeImages->publishPendingPaths(
-            $pendingPaths,
-            $event->getKey()
-        );
-
-        $removedImages = $event->images()
-            ->when(
-                $imageUlids !== [],
-                fn ($query) => $query->whereNotIn('ulid', $imageUlids)
-            )
-            ->lockForUpdate()
-            ->get();
-
-        $removedAssets = $removedImages->map(fn (EventImage $image): array => [
-            'path' => $image->path,
-            'disk' => $image->event_submission_id === null ? 'public' : 'local',
-        ])->all();
-        $removedImages->each->delete();
-
-        foreach ($imageUlids as $position => $ulid) {
-            $images->get($ulid)->forceFill([
-                'event_submission_id' => null,
-                'position' => $position,
-            ])->save();
-        }
-
-        return $removedAssets;
-    }
-
-    /**
-     * @return array<array{path: string, disk: string}>
-     */
-    private function discardPendingImages(Event $event, EventSubmission $submission): array
-    {
-        $pendingImages = $event->images()
-            ->where('event_submission_id', $submission->getKey())
-            ->lockForUpdate()
-            ->get();
-        $assets = $pendingImages->map(fn (EventImage $image): array => [
-            'path' => $image->path,
-            'disk' => 'local',
-        ])->all();
-        $pendingImages->each->delete();
-
-        return $assets;
     }
 }
