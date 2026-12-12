@@ -305,12 +305,66 @@ return [
                 text-align: right !important;
             }
 
-            .scalar-sidebar-nested-items .scalar-sidebar-button {
-                display: flex;
-                flex-direction: row-reverse;
-                justify-content: space-between;
+            .t-doc__sidebar,
+            .t-doc__sidebar .sidebar-pages,
+            .sidebar .custom-scroll {
+                direction: ltr !important;
+            }
+
+            .t-doc__sidebar .sidebar-pages > *,
+            .t-doc__sidebar .sidebar-group,
+            .sidebar .custom-scroll > * {
+                direction: rtl !important;
+            }
+
+            button[aria-expanded][class*="peer/button"],
+            button.scalar-sidebar-button[aria-expanded] {
+                display: flex !important;
+                flex-direction: row !important;
+                justify-content: flex-start !important;
+                align-items: stretch !important;
+                direction: rtl !important;
+            }
+
+            button[aria-expanded][class*="peer/button"] [class*="button-label"],
+            button.scalar-sidebar-button[aria-expanded] [class*="button-label"] {
+                flex: 0 1 auto !important;
+                min-width: 0 !important;
+                width: auto !important;
                 direction: rtl !important;
                 text-align: right !important;
+            }
+
+            button[aria-expanded][class*="peer/button"] > [class*="transition-transform"],
+            button.scalar-sidebar-button[aria-expanded] > [class*="transition-transform"] {
+                flex: 0 0 auto !important;
+                margin-left: 0 !important;
+                margin-right: 0.5rem !important;
+            }
+
+            .sidebar-heading-link {
+                display: flex !important;
+                flex-direction: row !important;
+                width: 100% !important;
+                justify-content: flex-start !important;
+                direction: rtl !important;
+            }
+
+            .sidebar-heading-link-title {
+                display: inline-flex !important;
+                flex: 0 1 auto !important;
+                width: auto !important;
+                align-items: center !important;
+                flex-direction: row !important;
+                justify-content: flex-start !important;
+                column-gap: 0.5rem !important;
+                direction: rtl !important;
+                text-align: right !important;
+            }
+
+            .sidebar-heading-link-title::after {
+                flex: 0 0 1.25rem !important;
+                margin: 0 !important;
             }
 
             [class*="description"] {
