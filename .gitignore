@@ -1,9 +1,12 @@
 /vendor/
 /node_modules/
 /public/build/
+/public/css/filament
 /public/hot
+/public/js/filament
 /public/storage
 /public/fonts-manifest.dev.json
+/public/fonts/filament
 
 # Logs
 *.log

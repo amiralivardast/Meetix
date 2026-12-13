@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Notifications\QueuedPasswordReset;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -29,7 +31,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property UserStatus $status
  * @property Carbon|null $created_at
  */
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
     use HasApiTokens, HasFactory, MustVerifyEmailTrait, Notifiable, SoftDeletes;
 
@@ -54,6 +56,13 @@ class User extends Authenticatable implements MustVerifyEmail
             'role' => UserRole::class,
             'status' => UserStatus::class,
         ];
+    }
+
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $panel->getId() === 'admin'
+            && $this->role->hasAdminAccess()
+            && $this->status === UserStatus::ACTIVE;
     }
 
     public function organizerRequests(): HasMany
